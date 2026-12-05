@@ -145,8 +145,8 @@
 
 | 安装方式 | 文件名 | 精确大小 | 下载地址 | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `167.34 MB`（`175,465,352` 字节） | [下载 v1.5.4 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.4/Syrgrid-Setup-win-x64.exe) | `A787C2D6EACE765C54B5EB149849044DC27E71F804CB35DCADA7F401FB7FA75A` |
-| **绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `98.71 MB`（`103,508,090` 字节） | [下载 v1.5.4 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.4/Syrgrid-Portable-win-x64.zip) | `00E74E9D181AB0BEB0742B3AA8082060FBCF3EA7A4F1799F49FDA53869D786DF` |
+| **单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `167.34 MB`（`175,465,352` 字节） | [下载 v1.5.4 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.4/Syrgrid-Setup-win-x64.exe) | `C64B9D27CF8A69F3624C2D1FD0E319C9FFEE0DDB73250B853707871E3F16E459` |
+| **绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `98.71 MB`（`103,508,301` 字节） | [下载 v1.5.4 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.4/Syrgrid-Portable-win-x64.zip) | `8A300CA53D7F8CD6D9267C522F9FB2E9E05F64C349DA58DC7D3A9C0BE3701716` |
 
 ---
 
