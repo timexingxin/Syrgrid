@@ -2,22 +2,22 @@
   <img src="assets/logo.png" width="128" alt="Syrgrid Logo" />
   <h1>Syrgrid</h1>
   <p>
-    <strong>面向 AMD / Intel Windows 平台的新一代硬件性能工程、自研四档核心调度与全链路电竞低延迟工作台</strong>
+    <strong>面向 AMD / Intel Windows 平台的新一代硬件性能工程、自研五档核心调度与全链路电竞低延迟工作台</strong>
   </p>
   <p>
-    CPU 超频与自动分核寻优 · DDR5 精细时序调校 ·「凝锋 / 双擎 / 穹顶 / 磐阵」四档核心调度 · 0.5000 ms 时钟守护 · 一键快照回滚
+    CPU 超频与自动分核寻优 · DDR5 精细时序调校 ·「柔光 / 凝锋 / 双擎 / 穹顶 / 磐阵」五档核心调度 · 智能待机内存净空 · 0.5000 ms 时钟守护
   </p>
   <p>
-    <code>v1.5.4</code> ·
+    <code>v1.5.5</code> ·
     <code>Windows 10 / 11 x64</code> ·
     <code>AMD &amp; Intel · Desktop &amp; Laptop</code> ·
     <code>内置 WebView2 与 PawnIO 驱动</code>
   </p>
   <p>
-    <a href="https://github.com/timexingxin/Syrgrid/releases/latest"><strong>立即下载 v1.5.4</strong></a> ·
-    <a href="#v154-更新亮点">v1.5.4 更新亮点</a> ·
+    <a href="https://github.com/timexingxin/Syrgrid/releases/latest"><strong>立即下载 v1.5.5</strong></a> ·
+    <a href="#v155-更新亮点">v1.5.5 更新亮点</a> ·
     <a href="#全新版本实机预览">实机界面预览</a> ·
-    <a href="#自研核心调度引擎凝锋--双擎--穹顶--磐阵">四档核心调度</a> ·
+    <a href="#自研核心调度引擎柔光--凝锋--双擎--穹顶--磐阵">五档核心调度</a> ·
     <a href="#官方下载与文件校验sha-256">下载与校验</a> ·
     <a href="#全平台-cpu台式--笔记本-游戏类型调度推荐矩阵">全平台选档矩阵</a>
   </p>
@@ -25,24 +25,24 @@
 
 ---
 
-## v1.5.4 更新亮点
+## v1.5.5 更新亮点
 
-- **默认系统调优预设全面清除活性负优化 + 旧版残留冲突自愈**：
-  - 全链路默认调度量子统一为 `0x26`（可变短前台优）；`FullExtreme` / `Xiaoyu` 预设对齐 MMCSS 安全地板（`SystemResponsiveness=10`、`Games=High/6`）并移出激进单包 DPC（`IdealDpcRate` / `MaximumDpcQueueDepth` / `MinimumDpcRate` = 1，同时对老用户残留给出恢复默认提醒）；
-  - Win11 启用窗口化独立翻转（`SwapEffectUpgradeEnable=1`）时与 `DisableAdvancedDirectFlip=1` 自动互斥并在检测到旧版残留时一键自愈清除；落地 `WarnOnIntelHybrid` 防止 Intel 混合架构被预设强切卓越性能干扰 Thread Director；新增 `AutoGameModeEnabled=1` 与 `UserDuckingPreference=3`。
-- **「磐阵 · 纯核零扰」（V10）稳帧深度加固与《永劫无间》线程数自动联动**：
-  - 消除 8C/16T 仅主核独占时的副首跨核优先级反转与非对称 `antiSwapDualTrack` 锁死；单 CCD 8C/16T 开启 V10 时禁止浏览器溢出污染游戏尾核 C7；修复无名主线程 3 拍低活迟滞与 `FastPollRequested` 3 秒快巡检交接，以及副首 `0.35 / 0.25` 双阈值滞回；
-  - 遭遇反作弊（NEAC/ACE/Vanguard）线程全拦截、强绑失败或混合保留核公共核不足时自动恢复完整 `BaseGameLogical`（含 SMT1）并保持稳态签名缓存零乒乓；新增 `naraka.boot.recommendedThreadMax` 联动 V8/V10 实际 Worker 物理核数（支持 `4 / 5 / 6 / 8` 档位）。
-- **NVAPI 三游独立 Profile + 停止污染全局 Base + 磁盘安全降档**：
-  - 新增《三角洲行动》与《无畏契约》独立 Profile，批量竞技优化仅在全局 Base 写入经系统盘余量分级降档校验（`<1 / <5 / <10 / <15 / <30 GB` 六级安全阶梯）的着色器缓存，绝不污染全局 VSync / AA / AF，并按 G-Sync / VRR 感知保护 Reflex 边界。
-- **宿主/Worker 零干扰强化、三游维护中心与跨线程稳定性修复**：
-  - `HardwareWorker` 启动即设 `BelowNormal` 并软绑后台 `CpuSets`；新增全屏真实遮挡（覆盖面积 ≥90% 或铺满同屏）低功耗挂起门控，同步修复后台线程 `Notify` 跨线程访问 WPF 属性异常；复用非托管缓冲、后台轮询两拍非阻塞预热并按配额摊平 30s 大进程线程回读；
-  - 新增「三游环境维护」卡片（Defender 三游与着色器目录排除 fail-closed 快照可回滚 + 过期着色器缓存运行游戏全机拦截清理），核隔离保存前补齐 Session 0 反作弊常驻服务与全套反作弊正则二次确认；全仓 **920 / 920** 项单测通过（`CoreForge.Core.Tests` 682 + `CoreForge.Engine.Tests` 238）。
-- **已知边界说明**：
-  - NVIDIA 全局着色器缓存写入依赖驱动公开 NVAPI 接口，个别驱动未开放时 Base 保持默认并明确提示，三游独立档案正常生效；首次新建的自定义 NV 档案回滚清除其设置项但不删除空档案本体。
-  - Defender 排除依赖本地快照 fail-closed 保护以保障精准回滚；G-Sync/VRR 探测基于全局偏好与 Windows VRR 开关，未确认时保守保留应用控制；核隔离反作弊检测为风险二次确认软门控。
-- **历史基线延续（v1.5.3）**：
-  - 完整保留四档核心调度全拓扑同构闭环、窗口最小化 WebView2 低功耗挂起、SMU PM-Table 缓存加固及应用内 SHA-256 强校验原位升级。
+- **五档核心调度架构升级：新增「柔光 · 通用进程」+ V7/V9 Tier-3 窄域托管**：
+  - 新增第 5 档 **「柔光 · 通用进程」**：零首核剥离、零进程域收窄、单 CCD 支持一键「保留 CPU 0 全核运行」（热切即自动释放旧后台/宿主/辅助进程绑核）、双 CCD X3D 自动锁 V-Cache CCD0 并将副 CCD 交给后台，专为《三角洲行动》(ACE) 与抗卡顿《无畏契约》(Vanguard) 场景打造。
+  - **V7（凝锋）与 V9（穹顶）Tier-3 窄域托管**：保留二梯队真核走廊的同时将百余条 Tier-3 工作线程交还收窄后的进程默认域，消除大量逐线程 `SetThreadSelectedCpuSets` 写入风暴；30s 周期与「立即应用」均按 `Tid` 稳定切片自愈外部非法篡改（严格豁免 `HIGHEST`/`TIME_CRITICAL` 音显线程与引擎合法子集），二梯队退位立即释放残余绑定防撞核。
+- **真实 Win32 `SetProcessPriorityBoost` 随机升权锁 + 可显式关闭 + 崩溃还原闭环**：
+  - 落地进程与线程级 `SetProcessPriorityBoost(true)` 抑制 Windows I/O 唤醒随机 `+1..+6` 临时提权扰动，V7/V9/V10 均支持在界面自由关闭；完整接入 `flex-originals.json` 崩溃恢复与卸载还原。
+  - 升级 V8/V10 近分金核热距选核（MSR CPPC 大标度近分差 `<=2` 优先拉开物理热距 `>=2`，同时保护 Intel `SchedulingClass` 9/7 金核顺位与实测体质分不被热距误淘汰）。
+- **8 维解耦状态回执 + `ReservedCpuSets` 降级引导**：
+  - 规则回执细分为 **进程核心域、CPU/GPU/内存/I/O 优先级、动态升权锁、首核追焦、后台净空** 共 8 颗实时独立状态胶囊（含待命态 IFEO 展示与 `flex.statusChanged` 自动刷新，写失败绝不误报已生效）；「核心隔离 (`ReservedCpuSets`)」默认折叠降级并引导反作弊网游优先使用免重启「游戏期动态后台净空」。
+- **超越常规工具的两项全新实战能力**：
+  - **「智能安全待机内存净空」**：仅调用官方 `NtSetSystemInformation` 清理 OS Standby 列表，**零 `EmptyWorkingSet` 驱逐游戏着色器/纹理**；内置 `Free+Zero` 与 `Standby` 双阈值 + 5 分钟防抖的游戏期自动护航。
+  - **「自定义后台应用分组调度」**：内置 **直播录屏（OBS/直播姬 · 豁免 EcoQoS 防丢帧）**、**语音开黑（Discord/KOOK/YY · 防卡麦）**、**浏览器与下载（Chrome/Edge/Steam · 压后台省核）** 三套一键预设，支持独立核域、三项优先级与 EcoQoS 豁免、反作弊红线过滤及退游/崩溃 100% 还原。
+  - 全仓 Release 单元测试 **944 / 944** 全部通过（`CoreForge.Core.Tests` 689 + `CoreForge.Engine.Tests` 255）。
+
+### 历史基线延续（v1.5.4）
+
+- 默认系统调优 `0x26` 量子与 MMCSS 安全地板、Win11 独立翻转残留冲突自愈、`HardwareWorker` 后台防干扰与独立管道会话；「磐阵」V10 稳帧加固与《永劫无间》`boot.config` 线程联动；NVAPI 三游独立 Profile + 磁盘余量着色器缓存保护；Defender 三游排除与着色器缓存安全维护。
 
 ---
 
@@ -76,16 +76,17 @@
 
 ![Syrgrid 深海蓝系统设置中心](assets/settings-midnight.png)
 
-> 支持 **深海蓝 / 曜石黑 / 浅色** 三套主题无缝切换、DPI 缩放与物理分辨率识别、托盘低占用与对局免打扰、**当前版本 `1.5.4`** 识别、启动自动检查更新及**应用内一键下载、SHA-256 校验与原位覆盖安装**。
+> 支持 **深海蓝 / 曜石黑 / 浅色** 三套主题无缝切换、DPI 缩放与物理分辨率识别、托盘低占用与对局免打扰、**当前版本 `1.5.5`** 识别、启动自动检查更新及**应用内一键下载、SHA-256 校验与原位覆盖安装**。
 
 ---
 
-## 自研核心调度引擎（凝锋 / 双擎 / 穹顶 / 磐阵）
+## 自研核心调度引擎（柔光 / 凝锋 / 双擎 / 穹顶 / 磐阵）
 
-基于硬件 CPPC + 单核实测双源金核顺位，将游戏主线程、渲染子线程与后台噪声严格隔离，面向不同核心规模与游戏架构提供四套独立工程策略：
+基于硬件 CPPC + 单核实测双源金核顺位，将游戏主线程、渲染子线程与后台噪声严格隔离，面向不同核心规模与游戏架构提供五套独立工程策略：
 
 | 调度策略 | 核心定位 | 线程编排与防抖机制 | 推荐场景 |
 | :--- | :--- | :--- | :--- |
+| **柔光 · 通用进程** | 零首核剥离 + 零进程域收窄 + 可保留 CPU 0 全核运行 | 不拆首核、零线程级写入，单 CCD 支持一键全核直通，双 CCD X3D 自动锁 V-Cache CCD0 并把副 CCD 交给后台，叠加四维优先级与可选随机升权锁 | 单/双 CCD《三角洲行动》(ACE)、对拆核敏感的《无畏契约》(Vanguard) 及强反作弊网游 |
 | **凝锋 · 单核独占** | 单金核独占主线程 + 次席渲染走廊，核数紧凑与单核网游首选 | 锁定单颗最强金核整核专供主线程；紧随金核分配次席渲染 SMT0 软走廊且不缩水工作池；支持双 CCD X3D 自动收敛 V-Cache 簇与免 EcoQoS 提权 | 4P/6 核笔记本、核心数紧凑平台、强单核吃紧型竞技网游 |
 | **双擎 · 异核并驱** | 热解耦双轨防互换 + 零二梯队侵入全宽自由引擎 Job 池 | 主逻辑与副渲染分置同簇热解耦独立金核并加双向防互换护盾，不额外切分二梯队走廊，稳态放权将工作池完全交还引擎 Job-System 自由窃取 | 现代 DX12 / Vulkan / UE5 重多线程 3A 大作与大战场游戏 |
 | **穹顶 · 全域追焦** | 双轨主核 + 二梯队双真核走廊 + 全域 HighQoS，默认旗舰全能 | 双金核异核整核独享 + 二梯队 SMT0 真核走廊 + 严格 SMT0 优先工作池（消除 `TID % N` 模 4 碰撞）+ 全域进程/线程 HighQoS 与动态梯队提权 | 8 核及以上桌面旗舰（如 `9800X3D`、`9950X3D`、`14900K`）与旗舰游戏本 |
@@ -141,12 +142,12 @@
 
 ## 官方下载与文件校验（SHA-256）
 
-> 当前公开 Release 版本为 **`v1.5.4`**；全部历史版本及后续新版本均可在 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases) 页面获取，或直接在客户端右上角 **设置 → 软件更新** 中一键下载校验并原位覆盖升级。
+> 当前公开 Release 版本为 **`v1.5.5`**；全部历史版本及后续新版本均可在 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases) 页面获取，或直接在客户端右上角 **设置 → 软件更新** 中一键下载校验并原位覆盖升级。
 
 | 安装方式 | 文件名 | 精确大小 | 下载地址 | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `167.34 MB`（`175,465,352` 字节） | [下载 v1.5.4 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.4/Syrgrid-Setup-win-x64.exe) | `C64B9D27CF8A69F3624C2D1FD0E319C9FFEE0DDB73250B853707871E3F16E459` |
-| **绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `98.71 MB`（`103,508,301` 字节） | [下载 v1.5.4 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.4/Syrgrid-Portable-win-x64.zip) | `8A300CA53D7F8CD6D9267C522F9FB2E9E05F64C349DA58DC7D3A9C0BE3701716` |
+| **单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `167.41 MB`（`175,540,104` 字节） | [下载 v1.5.5 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.5/Syrgrid-Setup-win-x64.exe) | `D910E6B5A3B04DF5FF89ABA318AB0B286C4C7601E0CAF2495097908F1963F66C` |
+| **绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `98.78 MB`（`103,583,055` 字节） | [下载 v1.5.5 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.5/Syrgrid-Portable-win-x64.zip) | `D8D3EA9D2D5AAA419FE128B637B4082C9282E04F493A3D068737B47C7E8AE435` |
 
 ---
 
