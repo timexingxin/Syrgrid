@@ -44,6 +44,8 @@
 - **安全架构透明披露与发行硬化（新增 `SECURITY-AND-TRUST.md`）**：
   - 发行版默认启用 ReadyToRun 预编译、加密内存 WebUI 载荷（发行目录不平铺明文 `wwwroot/`）、宿主机内嵌校验 `CoreForge.HardwareWorker.exe` SHA-256、命名管道 128-bit 随机名 + 仅管理员/SYSTEM DACL + 双端 PID/镜像校验 + 256-bit 一次性会话令牌常量时间握手，以及设置页内置「安全与驱动信任清单」。
   - 全面清理文档与界面中的绝对化营销表述，明确披露系统时钟粒度、高风险内核项与反作弊兼容性边界。
+- **全新 Syrgrid Lite 零内核驱动轻量便携版**：
+  - 面向只需游戏调度与安全低延迟优化的主流玩家，推出独立 `SyrgridLite-Portable-win-x64.zip`（`70.44 MB`）：**零 Ring-0 驱动**（物理剥离 `PawnIO_setup.exe` 与 `CoreForge.HardwareWorker.exe`）、`asInvoker` 标准用户启动、零 1 Hz 遥测轮询；提供已安装游戏扫描、2 档反作弊友好调度（`V8` / `Gentle`）与一键安全优化，并与 Pro 双版本数据目录、自启任务和更新通道完全隔离（Pro 设置页支持一键无损导入 Lite 规则）。
 
 ---
 
@@ -153,14 +155,15 @@
 
 | 安装方式 | 文件名 | 大小 | 下载地址 | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `182.70 MB` | [下载 v1.5.7 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.7/Syrgrid-Setup-win-x64.exe) | `ef616843643433756c8bd8e2361c86431b6bd39a3e41ad4b1bd2283dd65ffe6c` |
-| **绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `110.03 MB` | [下载 v1.5.7 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.7/Syrgrid-Portable-win-x64.zip) | `79fe46bccebeb4a57ae78e1334043e3d25bb29e055b7741d91a02151516e5e3d` |
+| **Pro 单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `182.70 MB` | [下载 v1.5.7 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.7/Syrgrid-Setup-win-x64.exe) | `ef616843643433756c8bd8e2361c86431b6bd39a3e41ad4b1bd2283dd65ffe6c` |
+| **Pro 绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `110.03 MB` | [下载 v1.5.7 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.7/Syrgrid-Portable-win-x64.zip) | `79fe46bccebeb4a57ae78e1334043e3d25bb29e055b7741d91a02151516e5e3d` |
+| **Lite 零内核驱动轻量便携版** | `SyrgridLite-Portable-win-x64.zip` | `70.44 MB` | [下载 v1.5.7 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.7/SyrgridLite-Portable-win-x64.zip) | `93939171afa613c38562a46393cea621ed934457b4673ae340419c8a60217e11` |
 
 运行前独立核验命令（PowerShell）：
 
 ```powershell
-# 1. 校验安装包 / 绿色版 SHA-256 是否与上表及 SHA256SUMS.txt 一致
-Get-FileHash -Algorithm SHA256 .\Syrgrid-Setup-win-x64.exe, .\Syrgrid-Portable-win-x64.zip
+# 1. 校验下载包 SHA-256 是否与上表及 SHA256SUMS.txt 一致
+Get-FileHash -Algorithm SHA256 .\Syrgrid-Setup-win-x64.exe, .\Syrgrid-Portable-win-x64.zip, .\SyrgridLite-Portable-win-x64.zip -ErrorAction SilentlyContinue
 
 # 2. 确认本机未注册高危 WinRing0 服务
 Get-Service -Name "WinRing0_1_2_0" -ErrorAction SilentlyContinue
