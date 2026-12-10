@@ -66,6 +66,10 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
    - **游戏调度（FlexCore）**：**不注入 DLL、不 Hook DirectX/Vulkan、不读写游戏进程内存**；仅调用公开 Win32/NT 调度接口（`SetProcessDefaultCpuSets`、`SetThreadIdealProcessorEx`、`SetPriorityClass` 等）及可选的 `HKLM\...\Image File Execution Options\<Game>\PerfOptions`（停用或卸载时自动按备份精准还原）。
    - **系统内核调优**：所有写入均强制先生成 DryRun 差异预览并在 `%LOCALAPPDATA%\CoreForgeStudio\snapshots\` 保存时间戳 JSON 预写快照，支持一键回滚。
    - **计划任务**：仅在用户开启“开机自启”或执行跨重启自动超频时，在 `\CoreForgeStudio\` 目录下注册任务；卸载时完整清理。
+5. **系统重装与驱动连续性工作台（仅 Syrgrid Pro）**：
+   - **两阶段物理隔离与高危确认门禁**：枚举物理磁盘与分区后自动拦截外置 USB 移动磁盘、`< 32 GB` 小分区与锁定 BitLocker 卷，强制将系统镜像下载、驱动备份与暂存载荷隔离至非目标 NTFS 缓存分区（`<缓存盘>:\SyrgridOSWorkspace`），严禁与即将格式化的目标安装盘同盘。
+   - **无损预置与一键回滚**：第一阶段预置前自动备份原始 `EasyRC.INI` 为 `EasyRC.INI.syrgrid.bak`，支持一键撤销回滚并精确清理所有由 Syrgrid 注入的 `bin\AddDrive\DrvX64` INF 目录与 `$OEM$` 无人值守文件；第二阶段启动 `EasyRCV3.exe` 强制要求勾选数据格式化确认并手动输入目标盘口令（如 `FORMAT C:`）。
+   - **驱动导出与镜像校验**：仅调用系统自带 `pnputil.exe`、`netsh.exe` 与 `dism.exe`（`ArgumentList` 参数化调用，无命令拼接）；内置系统下载器支持 HTTP `Range` 断点续传，并对配置了 `SHA-256` 的镜像执行流式校验，哈希不匹配时自动删除隔离分片。
 
 ---
 

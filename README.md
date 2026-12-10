@@ -5,17 +5,17 @@
     <strong>面向 AMD / Intel Windows 平台的双平台硬件性能工程、原生显卡超频温控、FlexCore 五档核心调度与可复现 PresentMon 基准工作台</strong>
   </p>
   <p>
-    原生 NVIDIA 显卡超频与温控（零 RTCore64） · AMD &amp; Intel CPU 调校与自动寻优 · DDR5 / LPDDR5X 内存分析 ·「柔光 / 凝锋 / 双擎 / 穹顶 / 磐阵」五档核心调度 · Syrgrid Lite V4 零 Ring-0 驱动轻量版 · 可导出 PresentMon A-B-A 评测报告
+    原生 NVIDIA 显卡超频与温控（零 RTCore64） · 系统重装与驱动连续性工作台（离线 WinPE） · AMD &amp; Intel CPU 调校与自动寻优 · DDR5 / LPDDR5X 内存分析 ·「柔光 / 凝锋 / 双擎 / 穹顶 / 磐阵」五档核心调度 · Syrgrid Lite V4 零 Ring-0 驱动轻量版 · 可导出 PresentMon A-B-A 评测报告
   </p>
   <p>
-    <code>v1.5.8</code> ·
+    <code>v1.5.9</code> ·
     <code>Windows 10 / 11 x64</code> ·
     <code>AMD &amp; Intel · Desktop &amp; Laptop</code> ·
     <code>零 WinRing0 · 零 RTCore64 · Pro(PawnIO) / Lite(零驱动)</code>
   </p>
   <p>
-    <a href="https://github.com/timexingxin/Syrgrid/releases/latest"><strong>下载 v1.5.8</strong></a> ·
-    <a href="#v158-更新亮点">v1.5.8 更新亮点</a> ·
+    <a href="https://github.com/timexingxin/Syrgrid/releases/latest"><strong>下载 v1.5.9</strong></a> ·
+    <a href="#v159-更新亮点">v1.5.9 更新亮点</a> ·
     <a href="#安全架构与权限透明">安全架构与信任说明</a> ·
     <a href="#性能实测与可复现数据规范">PresentMon 可复现评测</a> ·
     <a href="#自研核心调度引擎柔光--凝锋--双擎--穹顶--磐阵">五档核心调度</a> ·
@@ -25,31 +25,24 @@
 
 ---
 
-## v1.5.8 更新亮点
+## v1.5.9 更新亮点
 
 > 构建日期：`2026-12-09`
 
-### 1. 原生显卡超频与温控工作台（对标小飞机）+ `StartupGpuGuard` 45 秒掉驱动（TDR）崩溃熔断（Pro）
-- **双通道系统签名驱动直连，零第三方内核驱动**：直接调用操作系统已签名的 NVIDIA 驱动库 **`nvapi64.dll` + `nvml.dll`**，**无需安装或加载第三方未签名/高危内核驱动（零 `RTCore64.sys`、零 `WinRing0`）**，降低与主流内核反作弊驱动的潜在冲突面。
-- **全面覆盖 RTX 50 Blackwell 及 RTX 20 / 30 / 40 系桌面与移动平台**：支持核心/显存频偏调节、功耗墙（Power Limit）与温度墙（Temp Limit）联动调节、**V-F 定点降压锁频曲线**以及 **5 槽位预设**一键切换与读写；实机已在 **`RTX 5070 Ti`** 完整验证核心/显存频偏、功耗墙、V-F 定点降压与温控曲线。
-- **三模风扇曲线与热失控兜底保护**：支持自动、固定转速与自定义温度-转速曲线三种模式；内置 **`>=85°C` 强制安全升温护栏**，且应用退出或重置时自动将风扇控制权安全交还显卡 VBIOS，避免后台退出后风扇锁死在低转速。
-- **写前快照 + `StartupGpuGuard` 45 秒开机掉驱动（TDR）熔断**：每次显卡调校写入前自动保存时间戳 `"gpu-oc"` 快照支持一键还原；启用“开机自动应用显卡预设”后，若应用配置后 **45 秒观察窗内** 发生黑屏、掉驱动（TDR）或系统重启，下次开机将自动触发熔断并跳过超频写入，防止陷入无限黑屏重启循环。
+### 1. 系统重装与驱动连续性工作台（深度联动 EasyRCV3 离线 WinPE · Pro 新一级界面）
+- **可视化直接选盘与物理防自毁隔离护栏**：自动识别物理磁盘型号、NVMe / SATA / USB 总线类型、GPT / MBR 分区表、UEFI / Legacy BIOS 启动模式与 BitLocker 状态；硬性拦截外置 USB 磁盘、`< 32 GB` 小分区与锁定加密卷，强制将系统镜像下载、驱动备份与无人值守暂存目录路由至非目标 `NTFS` 安全工作缓存盘（`<缓存盘>:\SyrgridOSWorkspace`），防止格式化目标系统盘时误毁源镜像或驱动备份包。
+- **内置可配置系统下载库 + HTTP Range 断点续传与零挂载分卷识别**：内置官方纯净版（Win11 24H2 / 23H2）、企业长效精简版（Win11 IoT LTSC 2024 / Win10 22H2）与电竞定制系统分发槽位，支持在界面内配置自有 HTTP/HTTPS 直链、备用镜像源与 `SHA-256` 校验值并一键同步至 `engines/os-catalog.json` 随便携包分发；下载器支持 `.part` 断点续传、主备源自动回退与流式 `SHA-256` 校验，本地扫描器支持纯 C# 零挂载解析 `.wim` / `.esd` / `.iso` 分卷列表（`Index 1..N`）。
+- **本机核心驱动与 Wi-Fi / IPv4 备份还原 + WinPE 自动联网装机**：按 Windows Setup Class GUID 扫描并分类本机第三方 OEM 驱动（有线/无线网卡、NVMe/VMD/RAID 存储控制器、主板芯片组、显卡、声卡与外设），支持「核心网卡 + 存储 + 芯片组 + Wi-Fi 极速备份」「全量第三方驱动备份」及一键还原；优先绑定内置离线急救镜像 `EasyRC.WIM` 的 **EasyRCV3 完整离线版**（兼容标准版），自动生成无 BOM ANSI/GBK `EasyRC.INI`（开启 `PEdriveLoad` 预载网卡与存储驱动进 PE、开启 `PEWifiAutoLoad` 与 `backupWIFI=1` / `backupIPSet=1`），并向 `bin\AddDrive\DrvX64` 与 `bin\$OEM$\$$` 注入核心 INF 驱动、标准 `unattend.xml`（支持跳过微软账户强制联网 `BypassNRO`、绕过 TPM 限制、关闭自动 BitLocker）及跨盘符标记定位的 `SetupComplete.cmd`。
+- **两阶段无损预置与高危口令启动门禁**：第一阶段预置前自动备份原始 `EasyRC.INI` 为 `EasyRC.INI.syrgrid.bak`，支持一键撤销回滚并精确清理全部注入载荷；第二阶段启动装机前强制要求勾选数据格式化确认并手动输入目标盘口令（如 `FORMAT C:`）。
 
-### 2. Syrgrid Lite V4 零 Ring-0 驱动版重构与双版彻底隔离
-- **物理零 Ring-0 驱动 + 体量缩减约 36%**：构建期物理剥离 `CoreForge.HardwareWorker.exe` 与 `PawnIO_setup.exe`，以标准用户（`asInvoker`）直接启动、零开箱 UAC 弹窗且零 1 Hz 硬件常驻轮询，仅在用户触发需系统级权限的优化项时按需提示提权。
-- **开箱即用游戏调度与安全一键低延迟优化**：内置 **Steam / Epic / Riot / WeGame 已安装游戏自动扫描**、2 档反作弊友好调度（`V8` / `Gentle`）与安全一键低延迟优化，**修复 Windows 更新恢复逻辑**并严格排除禁用 Windows Update 等高风险系统项，所有写入保留写前快照与一键恢复。
-- **Pro / Lite 双版本彻底隔离与无损升级通道**：独立数据目录（`%LOCALAPPDATA%\SyrgridLite`）、独立计划任务（`\SyrgridLite\Autostart`）、独立更新通道（硬拦截 Pro 更新包且 Lite 服务端硬拦截全部 `gpu.oc.*` 与底层硬件写接口），与 Pro 可安全共存；后续升级至 Pro 时可在设置页一键无损导入 Lite 游戏规则。
-- **原生 `ES256` 商业授权基础架构**：引入离线椭圆曲线公钥验签（`ES256`）授权架构，完全离线可用、保持零遥测承诺，且核心安全回滚与基础状态读取永久放行。
+### 2. 核心调度与系统时钟精度升级
+- **Apex V9 拓扑矩阵与 Gentle 2.0 柔光调度深化**：扩展跨桌面/笔记本多核拓扑矩阵与权限细粒度控制，提升多游戏规则热切换与后台隔离恢复一致性。
+- **7 档细粒度系统时钟分辨率目标**：在 `0.5000 / 0.5032 / 0.5070 / 0.5120 / 1.0000 ms` 基础上新增 `0.7500 ms` 与 `0.9000 ms` 中间档位，适配不同平台对唤醒粒度与待机功耗的平衡需求。
 
-### 3. 全链路窗口自适应缩放与 Windows 字体清晰度重构
-- **Host 多屏高 DPI 工作区钳制 + 原生受控 `WebView2.ZoomFactor` 等比缩放**：重写宿主多显示器 Per-Monitor V2 DPI 与工作区边界钳制，配合受控 `WebView2.ZoomFactor`（`85%–125%` 档位），防止多屏切换或高缩放比例下窗口越界或模糊变形。
-- **全界面 `@container` 容器查询与纯 `rem` 布局体系**：Pro 与 Lite 工作台及所有二级面板全面迁移至 CSS `@container` 容器查询与 `rem` 弹性尺度，覆盖从最小窗口尺寸到 4K 超宽屏的自适应排版且避免横向溢出。
-- **恢复 Windows ClearType 原生锐利中文字体与 WOFF2 载荷瘦身**：全局移除导致 Windows 平台中文发虚的 `-webkit-font-smoothing: antialiased`，恢复系统原生 ClearType 亚像素渲染；前端字体包重构为 **WOFF2-only** 并显式标注拉丁 `unicode-range`，裁剪约 **122 KB** 冗余旧格式字体载荷并消除字体切换闪烁（FOUT）。
-
-### 承继能力一览（自 v1.5.7 持续完善）
-- **AMD &amp; Intel 双平台 CPU 调校与移动 APU 校准**：覆盖 AMD 9 大已核验 SMU 家族（含 Strix Point `CodeName=31` / Ryzen AI 9 H 365 &amp; HX 370、AM5 SVI3 `[0, 511]` VSOC 精准编解码）与 Intel 12/13/14 代及 Core Ultra 200S/200HX（Arrow Lake）经 PawnIO `IntelMSR.bin` 的功耗墙、倍频桶与阶梯降压寻优。
-- **双平台 DDR5 / 板载 LPDDR5X 内存工作台**：自动识别焊死 LPDDR5/LPDDR5X 与 SO-DIMM 并置顶 `NativeMemBench` 带宽/延迟与快速稳定性复测；桌面 DDR5 提供颗粒护栏、阶梯方案与主流主板 BIOS 抄作业单。
-- **PresentMon 可公开复核 A-B-A 基准报告包**：并行记录 1 Hz Host/Worker 后台开销、Windows 默认基线（`off`）引导、A-B-A 漂移核验与含 SHA-256 哈希的 `report.md` + `report.json` + 原始 `.csv` 导出包。
+### 3. 承继核心能力一览（自 v1.5.7 – v1.5.8 持续演进）
+- **原生显卡超频与温控工作台 + `StartupGpuGuard` 45 秒掉驱动（TDR）熔断（Pro）**：直接调用系统签名 **`nvapi64.dll` + `nvml.dll`**（**零 `RTCore64.sys`、零 `WinRing0`**），覆盖 RTX 50 Blackwell 及 RTX 20 / 30 / 40 系核心/显存频偏、功耗墙与温度墙联动、**V-F 定点降压锁频曲线**、三模风扇曲线（`>=85°C` 强制升温护栏、退出自动交还 VBIOS）与 5 槽位预设。
+- **Syrgrid Lite V4 零 Ring-0 驱动版与双版物理隔离**：物理剥离 `CoreForge.HardwareWorker.exe` 与 `PawnIO_setup.exe`，标准用户 `asInvoker` 零 UAC 开箱启动，内置 Steam / Epic / Riot / WeGame 游戏自动扫描、2 档反作弊友好调度与安全低延迟优化，数据目录、计划任务与更新通道同 Pro 彻底隔离。
+- **双平台 CPU / DDR5 调校、高 DPI 自适应缩放与 PresentMon 基准导出**：覆盖 AMD 9 大已核验 SMU 家族（含 Strix Point `CodeName=31`、AM5 SVI3 VSOC 编解码）与 Intel 12/13/14 代及 Core Ultra 200S/200HX 调校、DDR5 / 板载 LPDDR5X 分析、受控 `WebView2.ZoomFactor` + Windows ClearType 原生锐利中文字体渲染，以及含 SHA-256 哈希的 PresentMon A-B-A 评测报告包。
 
 ---
 
@@ -138,6 +131,10 @@
 - **高风险内核项（如关闭 Spectre / Meltdown 缓解）**：默认隔离在高级确认区并明确提示安全隔离级别降低的权衡；现代具备硬件缓解机制的处理器上游戏收益通常有限，不建议默认启用。
 - **写前差异预览与快照回滚**：显卡超频、系统调优、NVAPI 3D 配置、IFEO 优先级与核心隔离写入均支持 DryRun 预览或写前时间戳快照（保存在 `%LOCALAPPDATA%\CoreForgeStudio\snapshots\`）；配套只读游戏资产预热（`FileAccess.Read`）与智能安全待机内存净空（30 分钟保护窗联动）。
 
+### 5. 系统重装与驱动连续性工作台（Pro）
+- **目标盘与缓存盘物理隔离**：强制将下载镜像、驱动备份与无人值守配置隔离在非目标 `NTFS` 分区（`<缓存盘>:\SyrgridOSWorkspace`），联动 **EasyRCV3 离线 WinPE** 预载网卡与 NVMe/RAID 驱动并在新系统首次部署时自动恢复驱动与 Wi-Fi 凭证。
+- **无损回滚与高危门禁**：第一阶段预置自动备份 `EasyRC.INI.syrgrid.bak` 并支持一键完整撤销；第二阶段启动装机须勾选格式化确认并手动输入 `FORMAT <盘符>` 口令。
+
 ---
 
 ## 快速上手
@@ -153,6 +150,7 @@
 2. **整机硬件与系统体检**：在 **「总览看板」** 执行一键体检，查看显示器刷新率、内存模式、时钟粒度与驱动就绪状态。
 3. **配置核心调度并用 PresentMon 实测验证**：在 **「核心调度」** 页（Lite 可通过自动扫描直接添加已装游戏）挑选模式，Pro 用户可结合内置 PresentMon 工作台先录制 Windows 默认基线（`off`），再对比不同档位并导出报告包核验真实收益。
 4. **按需微调显卡 / CPU / 内存与系统项（Pro）**：在 **「显卡超频」** / **「CPU 超频」** / **「内存调优」** / **「系统调试」** 中先确认能力边界、写前快照与熔断保护后再逐步调校。
+5. **系统重装与驱动备份（Pro）**：在 **「系统重装」** 页可提前备份本机网卡/NVMe/芯片组驱动与 Wi-Fi 配置，选择非目标安全缓存分区后下载或导入 `.wim` / `.esd` / `.iso` 系统镜像并完成无人值守预置。
 
 > **风险提示**：显卡超频/降压、CPU 负压（CO / Undervolt）与 DDR5 高频低时序调校强依赖个体体质、供电与散热。启用开机自动应用或写入主板固件前，请先完成稳定性压力测试并确认主板 `Clear CMOS` 或安全模式恢复方式。
 
@@ -160,13 +158,13 @@
 
 ## 官方下载与文件校验（SHA-256）
 
-> 当前公开 Release 版本为 **`v1.5.8`**（构建日期：`2026-12-09`）；全部版本及 `SHA256SUMS.txt`、`build-provenance.json`、`SECURITY-AND-TRUST.md` 均可在 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases) 获取。
+> 当前公开 Release 版本为 **`v1.5.9`**（构建日期：`2026-12-09`）；全部版本及 `SHA256SUMS.txt`、`build-provenance.json`、`SECURITY-AND-TRUST.md` 均可在 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases) 获取。
 
 | 安装方式 | 文件名 | 大小 | 下载地址 | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `183.74 MB` | [下载 v1.5.8 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.8/Syrgrid-Setup-win-x64.exe) | `47d11f2e66574b2f7ed871cfc6616a5cfc246ed4cddfab11b72bdcc0cf2396bf` |
-| **Pro 绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `111.08 MB` | [下载 v1.5.8 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.8/Syrgrid-Portable-win-x64.zip) | `8f03a9860fbae4f6c0acf40f6012b83a86e23074ca8535d605d4af85e50bcab2` |
-| **Lite 零内核驱动轻量便携版** | `SyrgridLite-Portable-win-x64.zip` | `73.91 MB` | [下载 v1.5.8 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.8/SyrgridLite-Portable-win-x64.zip) | `ca2efd61d89e4c0619928d74d3e0425313adbfe8508e28bfcee1869376b09d49` |
+| **Pro 单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `184.39 MB` | [下载 v1.5.9 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.9/Syrgrid-Setup-win-x64.exe) | `5601eb4bc5ad5300730ffe92af0754871a2e3cab92f5f251ea4d47fc4e9f72d5` |
+| **Pro 绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `111.73 MB` | [下载 v1.5.9 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.9/Syrgrid-Portable-win-x64.zip) | `aaea13c7e1fc2c1f34aa19c52137cf841270205c499610610d1f56ab9985629b` |
+| **Lite 零内核驱动轻量便携版** | `SyrgridLite-Portable-win-x64.zip` | `74.39 MB` | [下载 v1.5.9 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.9/SyrgridLite-Portable-win-x64.zip) | `cb361b3c78066417e4edb0fca11c602cc37212a41cdbe54831568eada5ef02c8` |
 
 运行前独立核验命令（PowerShell）：
 
