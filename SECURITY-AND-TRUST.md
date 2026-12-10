@@ -13,7 +13,7 @@
 | 主程序与清单权限 | `SyrgridLite.exe`，`asInvoker`（标准用户直接启动，零 UAC 开箱弹窗） | `CoreForge.Host.exe`，`requireAdministrator` |
 | Ring-0 内核驱动 | **零内核驱动**：不附带、不安装、不加载 `PawnIO`、`WinRing0` 或任何第三方驱动 | 仅使用开源官方签名的 **PawnIO**（绝不含 WinRing0） |
 | 特权硬件子进程 | **无**（物理不构建、不打包 `worker\CoreForge.HardwareWorker.exe`） | 独立可随时启停的 `worker\CoreForge.HardwareWorker.exe` |
-| 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 电压 / 频率 / 内存时序写入能力） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR |
+| 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 显卡超频 / 电压 / 频率 / 内存时序写入能力；`gpu.oc.*` 全系 RPC 在服务端硬拦截） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR + 系统签名 NVIDIA `nvapi64.dll` / `nvml.dll` 原生显卡超频与温控（零 `RTCore64.sys`） |
 | 游戏调度与系统优化 | 仅调用公开 Win32 用户态调度 API（不注入 DLL、不 Hook、不读游戏内存）；需系统级权限的优化项按需提示 | 完整 FlexCore 调度、系统内核调优与硬件底层超频 |
 | 数据目录 / 自启 / 更新隔离 | `%LOCALAPPDATA%\SyrgridLite`；`\SyrgridLite\Autostart`（`LeastPrivilege`）；仅接收 `SyrgridLite-*` 更新包并硬拦截 Pro 包 | `%LOCALAPPDATA%\CoreForgeStudio`；`\CoreForgeStudio\Autostart`（`HighestAvailable`）；仅接收 Pro 更新包并排除 Lite 包 |
 
@@ -27,7 +27,7 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
 
 | 进程 | 权限与职责 | 安全隔离措施 |
 |---|---|---|
-| `CoreForge.Host.exe` | 桌面主窗口（WPF + WebView2）、游戏核心调度（Win32 CPU Sets / 优先级）、时钟精度守护、NVAPI 3D 配置、配置快照管理 | 启动时剥离 `WEBVIEW2_*` 注入环境变量（阻断 `--remote-debugging-port`）；禁闭 DevTools、右键菜单、浏览器快捷键、外部拖放与 Host Objects；严格校验 WebView2 消息来源 `https://app.coreforge`；支持加密内存 WebUI 加载（发行目录不平铺明文 `wwwroot/`）。 |
+| `CoreForge.Host.exe` | 桌面主窗口（WPF + WebView2）、游戏核心调度（Win32 CPU Sets / 优先级）、时钟精度守护、原生 NVIDIA 显卡超频/温控与 3D 配置（直接调用系统签名 `nvapi64.dll` + `nvml.dll`，无第三方显卡内核驱动）、配置快照与 `StartupGpuGuard` 守护 | 启动时剥离 `WEBVIEW2_*` 注入环境变量（阻断 `--remote-debugging-port`）；禁闭 DevTools、右键菜单、浏览器快捷键、外部拖放与 Host Objects；严格校验 WebView2 消息来源 `https://app.coreforge`；支持加密内存 WebUI 加载（发行目录不平铺明文 `wwwroot/`）。 |
 | `worker\CoreForge.HardwareWorker.exe` | 独立硬件子进程（可在界面顶栏随时启停以彻底释放驱动句柄）：负责 PawnIO 传感器/SMU/MSR/SMN 读写与 `root\wmi:AMD_ACPI` 固件交互 | 绑定至宿主 Win32 Job Object（宿主退出即自动销毁）；命名管道采用 128-bit CSPRNG 随机名；提权态 DACL **仅授权 `BUILTIN\Administrators` 与 `NT AUTHORITY\SYSTEM`**（彻底剥离普通用户 SID，阻断 UAC 同用户 Medium-IL 进程越权访问）；双端强校验客户端/服务端 PID 与宿主镜像路径，并通过子进程私有环境块完成 256-bit 一次性会话令牌常量时间握手；硬化发行版内嵌校验 Worker 二进制 SHA-256，防止磁盘文件替换。 |
 
 ---
@@ -35,7 +35,7 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
 ## 3. 内核驱动清单与“零 WinRing0”声明
 
 - **Syrgrid Lite 零 Ring-0 保证**：`SyrgridLite.exe` 在构建期即排除 `PawnIO_setup.exe` 内嵌资源、不打包 `CoreForge.HardwareWorker.exe` 与任何 `.bin` 硬件模块，并通过构建脚本强制断言输出目录与便携 ZIP 中不存在任何驱动或硬件子进程文件。
-- **Syrgrid Pro 明确不含 WinRing0**：Syrgrid Pro **不附带、不安装、不加载**已存在已知高危漏洞（CVE-2020-14979 等）且易触发反作弊拦截的 `WinRing0x64.sys` / `WinRing0.sys`。
+- **Syrgrid Pro 明确不含 WinRing0 与 RTCore64**：Syrgrid Pro **不附带、不安装、不加载**已存在已知高危漏洞（CVE-2020-14979 等）且易触发反作弊拦截的 `WinRing0x64.sys` / `WinRing0.sys`，也**不使用**传统第三方显卡超频内核驱动 `RTCore64.sys`。Pro 的原生显卡超频与风扇温控工作台直接通过微软/NVIDIA 系统已签名的用户态/显示驱动接口 `nvapi64.dll` 与 `nvml.dll` 完成硬件控制。
 - **唯一使用的内核驱动 — PawnIO**：
   - Syrgrid 依赖第三方开源且具备有效数字签名的 **PawnIO** 驱动（作者：`namazso`，上游项目为公开源码的受限模块执行驱动）。
   - PawnIO 不提供任意内核内存读写，仅允许执行经驱动签名验证的白名单字节码模块。
@@ -58,7 +58,11 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
 2. **Intel 硬件接口**：
    - `IntelMSR.bin`：仅访问文档化的 13 个白名单 MSR（`0x150`, `0x194`, `0x19C`, `0x1A0`, `0x1A2`, `0x1AD`, `0x1AE`, `0x1B1`, `0x606`, `0x610`, `0x620`, `0x650`, `0x651`），且写入 `0x610` 时严禁置位 Bit 63 功耗锁，写入 `0x1A2` 时严禁置位 Bit 30 锁位。
    - 可选调用系统已安装的官方 Intel XTU CLI。
-3. **Windows 注册表与系统配置**：
+3. **NVIDIA 原生显卡超频与温控接口（仅 Syrgrid Pro）**：
+   - 直接加载操作系统已安装且经 NVIDIA 签名的 `nvapi64.dll` 与 `nvml.dll` 双通道，**零第三方 `RTCore64.sys` 或 `WinRing0` 内核驱动**；支持 RTX 20/30/40 与 RTX 50 Blackwell 核心/显存频偏、功耗与温度墙、V-F 定点降压锁频及三模风扇控制。
+   - 所有写入前均强制生成 `"gpu-oc"` 时间戳预写快照；开启开机自动应用时由 `StartupGpuGuard` 施加 **45 秒观察窗 TDR（掉驱动/崩溃）熔断**（45 秒内若异常重启则下次启动自动跳过写入）；风扇自定义曲线强制执行 `>=85°C` 安全升温护栏，并在程序退出或重置时自动将风扇控制权交还显卡 VBIOS。
+   - Syrgrid Lite 在编译期与服务端白名单双重隔离，不会加载或触发 `gpu.oc.*` 任何接口与 `StartupGpuGuard`。
+4. **Windows 注册表与系统配置**：
    - **游戏调度（FlexCore）**：**不注入 DLL、不 Hook DirectX/Vulkan、不读写游戏进程内存**；仅调用公开 Win32/NT 调度接口（`SetProcessDefaultCpuSets`、`SetThreadIdealProcessorEx`、`SetPriorityClass` 等）及可选的 `HKLM\...\Image File Execution Options\<Game>\PerfOptions`（停用或卸载时自动按备份精准还原）。
    - **系统内核调优**：所有写入均强制先生成 DryRun 差异预览并在 `%LOCALAPPDATA%\CoreForgeStudio\snapshots\` 保存时间戳 JSON 预写快照，支持一键回滚。
    - **计划任务**：仅在用户开启“开机自启”或执行跨重启自动超频时，在 `\CoreForgeStudio\` 目录下注册任务；卸载时完整清理。
