@@ -1,0 +1,90 @@
+# Syrgrid 安全架构、权限边界与可核验信任说明
+
+本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名状态。
+
+---
+
+## 1. 为什么需要管理员权限，以及我们如何收窄攻击面
+
+Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策略，这些操作在 Windows 上必须通过管理员权限执行，但我们采用**双进程隔离**来降低特权暴露面：
+
+| 进程 | 权限与职责 | 安全隔离措施 |
+|---|---|---|
+| `CoreForge.Host.exe` | 桌面主窗口（WPF + WebView2）、游戏核心调度（Win32 CPU Sets / 优先级）、时钟精度守护、NVAPI 3D 配置、配置快照管理 | 启动时剥离 `WEBVIEW2_*` 注入环境变量（阻断 `--remote-debugging-port`）；禁闭 DevTools、右键菜单、浏览器快捷键、外部拖放与 Host Objects；严格校验 WebView2 消息来源 `https://app.coreforge`；支持加密内存 WebUI 加载（发行目录不平铺明文 `wwwroot/`）。 |
+| `worker\CoreForge.HardwareWorker.exe` | 独立硬件子进程（可在界面顶栏随时启停以彻底释放驱动句柄）：负责 PawnIO 传感器/SMU/MSR/SMN 读写与 `root\wmi:AMD_ACPI` 固件交互 | 绑定至宿主 Win32 Job Object（宿主退出即自动销毁）；命名管道采用 128-bit CSPRNG 随机名；提权态 DACL **仅授权 `BUILTIN\Administrators` 与 `NT AUTHORITY\SYSTEM`**（彻底剥离普通用户 SID，阻断 UAC 同用户 Medium-IL 进程越权访问）；双端强校验客户端/服务端 PID 与宿主镜像路径，并通过子进程私有环境块完成 256-bit 一次性会话令牌常量时间握手；硬化发行版内嵌校验 Worker 二进制 SHA-256，防止磁盘文件替换。 |
+
+---
+
+## 2. 内核驱动清单与“零 WinRing0”声明
+
+- **明确不含 WinRing0**：Syrgrid **不附带、不安装、不加载**已存在已知高危漏洞（CVE-2020-14979 等）且易触发反作弊拦截的 `WinRing0x64.sys` / `WinRing0.sys`。
+- **唯一使用的内核驱动 — PawnIO**：
+  - Syrgrid 依赖第三方开源且具备有效数字签名的 **PawnIO** 驱动（作者：`namazso`，上游项目为公开源码的受限模块执行驱动）。
+  - PawnIO 不提供任意内核内存读写，仅允许执行经驱动签名验证的白名单字节码模块。
+  - Syrgrid 使用的 PawnIO 模块与内嵌引导程序全部固定 SHA-256 并在加载/执行前执行 `wintrust.dll!WinVerifyTrust` 校验：
+
+| 组件 | 用途 | 预期签名主体 | 固定 SHA-256 |
+|---|---|---|---|
+| `PawnIO_setup.exe`（内嵌） | 按需静默部署官方 PawnIO 驱动 | `CN=namazso.eu, O=namazso` | `1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032` |
+| `MicrosoftEdgeWebview2Setup.exe`（内嵌） | 精简版系统缺失 WebView2 时部署微软官方运行库 | `CN=Microsoft Corporation` | `32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4` |
+| `IntelMSR.bin`（内嵌，PawnIO.Modules 0.2.12） | Intel 白名单 MSR 读写（PL1/PL2/Tau/OC Mailbox 等） | PawnIO 模块签名校验 | `30a5a302283de1e080dfee99e686eca91d7e53e911095cb91a320fb961f1ce12` |
+| `RyzenSMU.bin` / `AMDFamily17.bin` | AMD SMU 实时调优与 UMC SMN 内存时序只读解码 | 内嵌于 LibreHardwareMonitorLib 0.9.6 | 随签名程序集内嵌，不信任磁盘未校验覆写 |
+
+---
+
+## 3. 精确硬件、注册表与系统写入范围
+
+1. **AMD 硬件接口**：
+   - `RyzenSMU.bin`：仅向经 `CodeName` 核验的校准家族发送已验证的 RSMU / MP1 命令（覆盖桌面/HX 系列分核 CO、Curve Shaper、BoostLimit、Scalar、PPT/TDC/EDC，以及 Strix Point / Hawk Point / Phoenix / Rembrandt / Cezanne 等移动 APU 功耗与温控上限），所有写入受 `Global\Access_PCI` 互斥锁保护。
+   - `root\wmi:AMD_ACPI`：采用原子事务（`Command Buffer Start -> RunCommand -> Command Buffer End`）写入主板 APCB 参数，异常即取消提交。
+2. **Intel 硬件接口**：
+   - `IntelMSR.bin`：仅访问文档化的 13 个白名单 MSR（`0x150`, `0x194`, `0x19C`, `0x1A0`, `0x1A2`, `0x1AD`, `0x1AE`, `0x1B1`, `0x606`, `0x610`, `0x620`, `0x650`, `0x651`），且写入 `0x610` 时严禁置位 Bit 63 功耗锁，写入 `0x1A2` 时严禁置位 Bit 30 锁位。
+   - 可选调用系统已安装的官方 Intel XTU CLI。
+3. **Windows 注册表与系统配置**：
+   - **游戏调度（FlexCore）**：**不注入 DLL、不 Hook DirectX/Vulkan、不读写游戏进程内存**；仅调用公开 Win32/NT 调度接口（`SetProcessDefaultCpuSets`、`SetThreadIdealProcessorEx`、`SetPriorityClass` 等）及可选的 `HKLM\...\Image File Execution Options\<Game>\PerfOptions`（停用或卸载时自动按备份精准还原）。
+   - **系统内核调优**：所有写入均强制先生成 DryRun 差异预览并在 `%LOCALAPPDATA%\CoreForgeStudio\snapshots\` 保存时间戳 JSON 预写快照，支持一键回滚。
+   - **计划任务**：仅在用户开启“开机自启”或执行跨重启自动超频时，在 `\CoreForgeStudio\` 目录下注册任务；卸载时完整清理。
+
+---
+
+## 4. 网络行为与零遥测声明
+
+Syrgrid **不包含任何遥测统计、埋点上报、崩溃日志自动上传或账号跟踪代码**。应用仅在以下三种明确场景发起受限 HTTPS 请求：
+
+1. **检查更新**：访问 `https://api.github.com/repos/timexingxin/Syrgrid/releases/latest`（可在“设置 -> 软件更新”关闭启动自动检查）。
+2. **应用内更新下载**：仅允许从官方 GitHub Releases 域名或白名单公开镜像下载；**强制关闭无校验自动重定向**，逐跳校验重定向目标为 HTTPS 白名单域名；镜像下载**强制要求 64 位 SHA-256 校验**；提权状态下将更新脚本暂存于仅管理员可写的 `%PROGRAMDATA%\CoreForgeStudio\Updates\` 目录。
+3. **WebView2 缺失兜底**：若内嵌引导组件不可用，仅从微软官方 `https://go.microsoft.com/fwlink/p/?LinkId=2124703` 拉取并在执行前通过 `WinVerifyTrust` 校验其由 `Microsoft Corporation` 签署。
+
+完全离线环境下，Syrgrid 的所有本地监测、调度、调优与超频功能均可正常运行。
+
+---
+
+## 5. 代码签名状态与诚实声明（回应社区信任关切）
+
+我们充分理解：**“闭源 + 管理员权限 + 驱动交互”天然带来信任门槛，而单独的 SHA-256 仅能证明文件与发布者上传的一致，不能替代代码签名与独立审计。**
+
+- **当前签名状态（如实披露）**：在未配置商业 EV/OV 代码签名证书（或 Azure Trusted Signing）的社区构建中，`CoreForge.Host.exe`、`CoreForge.HardwareWorker.exe` 与 `Syrgrid-Setup-win-x64.exe` 为**未签署 Authenticode 证书的二进制**，Windows SmartScreen 可能会弹出“未知发布者”警告。我们绝不在界面或文档中虚报“已签名”。
+- **已就绪的签名与溯源流水线**：`build-portable.ps1` 与 `build-installer.ps1` 已原生集成 `signtool.exe` SHA-256 + RFC 3161 时间戳签名流程，以及 `SHA256SUMS.txt` + `build-provenance.json`（含 Git Commit、SDK 版本、硬化开关与全文件哈希）自动生成；一旦启用正式代码签名，应用内更新器将自动启用**签名连续性守卫**（已签名宿主严禁向未签名或异源签名的更新包降级）。
+- **已实现的知识产权保护边界（诚实说明）**：发行构建默认剥离 PDB 调试符号、XML 文档与本机源码路径映射，启用 ReadyToRun 预编译，并将混淆构建后的前端静态资源加密打包进内存载荷（无磁盘 `wwwroot/`）。同时我们诚实说明：在离线桌面环境下，内存加密与 ReadyToRun 可有效阻止常规窃取、脚本批量拷贝与 DevTools 导出，但不能绝对阻止高权限内核调试器对进程内存的逆向分析。
+
+---
+
+## 6. 用户独立核验指南（PowerShell）
+
+下载发布包后，您可在不运行程序的前提下独立完成以下验证：
+
+```powershell
+# 1. 核对官方 Release 附带的 SHA256SUMS.txt
+Get-FileHash -Algorithm SHA256 .\Syrgrid-Setup-win-x64.exe, .\Syrgrid-Portable-win-x64.zip
+
+# 2. 检查可执行文件 Authenticode 签名状态（配置签名证书后应为 Status = Valid）
+Get-AuthenticodeSignature .\CoreForge.Host.exe, .\worker\CoreForge.HardwareWorker.exe
+
+# 3. 核查本机 PawnIO 官方签名驱动（若已安装）
+Get-AuthenticodeSignature "C:\Program Files\PawnIO\PawnIOLib.dll"
+
+# 4. 确认本机未注册高危 WinRing0 服务
+Get-Service -Name "WinRing0_1_2_0" -ErrorAction SilentlyContinue
+```
+
+您也可以在运行前将安装包哈希提交至 VirusTotal 进行多引擎公开交叉查验，并在防火墙中禁止 `CoreForge.Host.exe` 联网以离线验证其全部本地功能。
