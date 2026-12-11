@@ -65,7 +65,7 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 完整包含 Lite 的一键优化与自动扫游守护体验，并开放从主板固件到操作系统内核的全链路深度调试能力：
 
-1. **完整五档核心调度 2.0 + PresentMon A-B-A 帧时间实测对比**：在柔光 2.0 / 凝锋 / 双擎基础上，解锁 **穹顶 2.0（三轨 RHI 渲染独占与加载噪声下沉）** 与 **磐阵 2.0（免进 BIOS 单游戏纯物理真核 `SMT0` 稳 Low 堡垒）**，支持交互式核心池拓扑编排与双口径 `1% Low` / `0.1% Low` 实测对照。
+1. **完整五档核心调度 + PresentMon A-B-A 帧时间实测对比**：在 `G0 柔光` / `S1 凝锋` / `D2 双擎` 基础上，解锁 **`X3 穹顶`（三轨 RHI 渲染独占与加载噪声下沉）** 与 **`P0 磐阵`（免进 BIOS 单游戏纯物理真核 `SMT0` 稳 Low 堡垒）**，支持交互式核心池拓扑编排与双口径 `1% Low` / `0.1% Low` 实测对照。
 2. **AMD & Intel 满压六向量自动超频 + 免进 BIOS 硬件直写**：编排 `y-cruncher` 六大负载向量叠加全核变占空比瞬态切核压测，支持两阶段 `+FMax` 真高频分核寻优、基于 `AMD_ACPI` 原子事务的主板 BIOS 固件固化与下次冷启动自动回读核验，同步涵盖 Intel 引导式自动降压（含 IA CEP 吞吐防塌陷与 13 个白名单 MSR）。
 3. **原生 NVIDIA 显卡超频、V-F 甜点降压锁频与自定义风扇温控**：直接调用系统签名的 `nvapi64.dll` + `nvml.dll`（零 `RTCore64`），支持 RTX 20–50 系核心/显存频偏、`100%` 锁上限卡向下限功、三模风扇曲线（`>= 85°C` 强制满转保护，退出自动交还 VBIOS）与 45 秒掉驱动开机熔断。
 4. **DDR5 / 板载 LPDDR5X 时序分析与带宽延迟基准**：支持桌面 DDR5 SPD / UMC SMN 时序解码、数学约束校验、三阶梯参数单与 HTML 救砖卡；移动与板载焊死 LPDDR5X 自动运行零风险只读 `NativeMemBench` 测量各级缓存延迟与多线程带宽。
@@ -81,7 +81,7 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 | :--- | :--- | :--- |
 | **核心定位** | 纯粹的一键低延迟调试 + 核心分配直接优化游戏 | 全方位硬件、BIOS、显卡、内存、内核与重装工作台 |
 | **驱动与启动权限** | **物理零内核驱动**（零 `.sys` / 零硬件子进程），标准用户免 UAC 即开 | 开源签名驱动 `PawnIO`（顶栏可随时停用释放句柄）+ 系统签名 `nvapi64` / `nvml` |
-| **核心分配与游戏调度** | 自动扫游 + 三档用户态调度（柔光 2.0 / 凝锋 / 双擎）+ 免重启热隔离 | 完整五档核心调度 2.0（含穹顶 2.0 &amp; 磐阵 2.0）+ 交互核心池 + PresentMon A-B-A 实测 |
+| **核心分配与游戏调度** | 自动扫游 + 三档用户态调度（`S1 凝锋` / `D2 双擎` / `G0 柔光`）+ 免重启热隔离 | 完整五档核心调度（新增 `X3 穹顶` &amp; `P0 磐阵`）+ 交互核心池 + PresentMon A-B-A 实测 |
 | **系统与内存低延迟优化** | 一键安全竞技优化、《三角洲行动》专属一键优化与 DLSS 4.5 模型选择、`0.500ms` 时钟、两段式待机内存净空、只读资产预热、快照回退 | 全部 Lite 优化项 + 统一「游戏专调」双专页（《三角洲行动》ACE 安全全套 + 《永劫无间》`boot.config` 31 项工作台）+ 底层内核 / 中断 / DWM / 电源矩阵 |
 | **CPU / BIOS / 显卡 / 内存调校** | 物理剥离（服务端默认拒绝全部硬件写接口，极简零打扰） | **满压自动超频 + 免进 BIOS 固件直写**、原生 NVIDIA 显卡超频温控、DDR5 阶梯与 `NativeMemBench` |
 | **一键重装系统与驱动续传** | 物理剥离 | **内置 10 款精简/原版系统库 + 离线 WinPE + 网卡/NVMe/Wi-Fi 驱动自动续传** |
@@ -93,11 +93,11 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 针对 AMD 单/双 CCD 3D V-Cache、移动异构 Zen 5 + Zen 5c、Intel 12–14 代 P+E 与 Core Ultra（含无超线程 Arrow Lake 及 `4P + 4 LP-E` Lunar Lake）构建纯用户态、零游戏注入的核心分配体系。仅调用公开 Windows `CpuSets` 与四维优先级接口，不注入 DLL、不 Hook 渲染管线、不读写游戏内存。
 
-- **柔光 2.0（反作弊网游首选 · Lite & Pro）**：零首核硬剥离、零狭窄进程亲和钳制，下发四维优先级、剥离后台 EcoQoS 并在双 CCD X3D 上通过软 `CpuSets` 收敛至 3D V-Cache CCD0，专为《三角洲行动》ACE、《无畏契约》Vanguard 等强反作弊环境设计。
-- **凝锋（单主核追焦 · Lite & Pro）**：主模拟/渲染线程锁定高体质物理金核，次席渲染走真核软走廊，适合主线程受限的经典竞技网游。
-- **双擎（异核热距并驱 · Lite & Pro）**：按物理热距同时锁定主/副双金核并施加防互换迟滞护盾，保留全宽工作池应对重团战网游与多核 3A。
-- **穹顶 2.0（三轨独占全域追焦 · Pro）**：热距双金核 + 三轨 RHI 渲染自适应走廊 + 流式加载/着色器编译噪声末位下沉 + 零全局 Boost 锁死，兼顾高平均帧与稳健尾帧。
-- **磐阵 2.0（纯物理真核稳 Low 堡垒 · Pro）**：在 `>= 6` 高性能物理核平台上免进 BIOS 为单款游戏构建纯物理真核（`SMT0`）执行域，消除同核超线程兄弟争抢与小核抖动，退出游戏立即恢复系统全线程。
+- **`S1 凝锋`（单主核追焦 · Lite 主打 &amp; Pro）**：主模拟/渲染线程锁定高体质物理金核，次席渲染走真核软走廊，适合 4–6 核平台及主线程受限的竞技网游。
+- **`D2 双擎`（异核热距并驱 · Lite &amp; Pro）**：按物理热距同时锁定主/副双金核并施加防互换迟滞护盾，保留全宽工作池应对重团战网游与多核 3A 开放世界。
+- **`X3 穹顶`（三轨独占全域追焦 · Pro 8核+主力）**：热距双金核 + 三轨 RHI 渲染自适应走廊 + 流式加载/着色器编译噪声末位下沉 + 零全局 Boost 锁死，兼顾最高平均帧与稳健尾帧。
+- **`P0 磐阵`（纯物理真核稳 Low 堡垒 · Pro）**：在 `>= 6` 高性能物理核平台上免进 BIOS 为单款游戏构建纯物理真核（`SMT0`）执行域，消除同核超线程兄弟争抢与小核抖动，退出游戏立即恢复系统全线程。
+- **`G0 柔光`（进程域净化反作弊首选 · Lite &amp; Pro）**：游戏全核零拆核不饿死 + 非对称 `Core 0` 后台围栏 + 零侵入金核软引导（遇反作弊剥离单次静默熔断），双 CCD / Intel 大小核自动净化至 3D V-Cache CCD0 / 纯 P 核，专为《三角洲行动》ACE、《无畏契约》Vanguard 等强反作弊环境设计。
 
 <div align="center">
   <img src="assets/scheduler.png" width="96%" alt="Syrgrid 五档核心调度与游戏规则引擎" />
@@ -108,12 +108,12 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 | 硬件平台 / 典型游戏 | 初始推荐 | 备选对照 | 关键调度机制与注意事项 |
 | :--- | :--- | :--- | :--- |
-| **AMD 单 CCD X3D**（`9800X3D` / `7800X3D` / `5800X3D`） | **穹顶 2.0**（Lite 选 **双擎**） | 竞技 FPS 对比 **磐阵 2.0** | 物理 Core 0 承接 DPC/后台杂务；强反作弊网游切 **柔光 2.0** 并保持 `ReservedCpuSets` 为空 |
-| **AMD 双 CCD X3D**（`9950X3D` / `7950X3D` / `9955HX3D`） | **穹顶 2.0** / **磐阵 2.0** | 反作弊网游选 **柔光 2.0**；Lite 选 **双擎** | 自动锁定大缓存 3D V-Cache CCD，后台压至副 CCD 物理隔离或省电休眠 |
-| **AMD 异构移动 APU / 6 核平台**（`HX 370` / `9600X`） | **双擎** / **凝锋** | 强反作弊网游选 **柔光 2.0** | 识别高 IPC `Zen 5c` 仅剥离末位 1–2 核跑后台，首线程锚定高频 `Zen 5` 防少核饥饿 |
-| **Intel 12–14 代 &amp; Core Ultra**（`14900K` / `285K` / `258V`） | **穹顶 2.0** / **磐阵 2.0** | Lite 或多核 3A 选 **双擎** | 游戏独占 P 核、E 核隔离后台；Core Ultra 100H 避开无 L3 `LP-E`，Lunar Lake 自动扩充 6 线程防饥饿池 |
-| **《永劫无间》** | **磐阵 2.0** / **穹顶 2.0** | 笔记本 / Lite 选 **双擎** | Pro 联动备份型 `boot.config` 线程数匹配、只读资产预热、两段式待机内存护航与 `0.500ms` 时钟 |
-| **《三角洲行动》《无畏契约》等强反作弊网游** | **柔光 2.0** | **双擎**（保持 `HardBind=OFF`） | 纯用户态软 `CpuSets`，强制关闭硬亲和掩码与内核保留核，Lite 版可实现 100% 零内核驱动足迹 |
+| **AMD 单 CCD X3D**（`9800X3D` / `7800X3D` / `5800X3D`） | **`X3 穹顶`**（Lite 选 **`D2 双擎`** / **`S1 凝锋`**） | 竞技 FPS 对比 **`P0 磐阵`** | 物理 Core 0 承接 DPC/后台杂务；强反作弊网游切 **`G0 柔光`** 并保持 `ReservedCpuSets` 为空 |
+| **AMD 双 CCD X3D**（`9950X3D` / `7950X3D` / `9955HX3D`） | **`X3 穹顶`** / **`P0 磐阵`** | 反作弊网游选 **`G0 柔光`**；Lite 选 **`D2 双擎`** | 自动锁定大缓存 3D V-Cache CCD，后台压至副 CCD 物理隔离或省电休眠 |
+| **AMD 异构移动 APU / 6 核平台**（`HX 370` / `9600X`） | **`D2 双擎`** / **`S1 凝锋`** | 强反作弊网游选 **`G0 柔光`** | 识别高 IPC `Zen 5c` 仅剥离末位 1–2 核跑后台，首线程锚定高频 `Zen 5` 防少核饥饿 |
+| **Intel 12–14 代 &amp; Core Ultra**（`14900K` / `285K` / `258V`） | **`X3 穹顶`** / **`P0 磐阵`** | Lite 或多核 3A 选 **`D2 双擎`** | 游戏独占 P 核、E 核隔离后台；Core Ultra 100H 避开无 L3 `LP-E`，Lunar Lake 自动扩充 6 线程防饥饿池 |
+| **《永劫无间》** | **`P0 磐阵`** / **`X3 穹顶`** | 笔记本 / Lite 选 **`D2 双擎`** | Pro 联动备份型 `boot.config` 线程数匹配、只读资产预热、两段式待机内存护航与 `0.500ms` 时钟 |
+| **《三角洲行动》《无畏契约》等强反作弊网游** | **`G0 柔光`** | **`D2 双擎`**（保持 `HardBind=OFF`） | 纯用户态软 `CpuSets`，强制关闭硬亲和掩码与内核保留核，Lite 版可实现 100% 零内核驱动足迹 |
 
 ---
 
@@ -171,9 +171,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 | 发行资产 | 文件名 | 大小 | 下载直链（v1.7.1） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.58 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Setup-win-x64.exe) | `3458f23ee75fac30b96ac273a8246f6f2285cb3d11168cb96346fc6eea7299fb` |
-| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `112.90 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Portable-win-x64.zip) | `60a008dc9eb5a5fbb4500b3f8fc3a5fc8ac2bd15fcb59ee9ae6d9e9280c9e82b` |
-| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `75.12 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/SyrgridLite-Portable-win-x64.zip) | `e1cd03879cb83c0f2b1fe1b7d1bcb9c3945d084add912967d25e17182633dc86` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.64 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Setup-win-x64.exe) | `c4229aaead2afcec57d1d7bbef48d7757daeee1526a6e625ebb71679e1eaac7c` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `112.96 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Portable-win-x64.zip) | `ad198de71c9c5bf09e2cf1f74a1d9f00bf2bb202da3f390147cb3fff44854dbd` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `75.17 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/SyrgridLite-Portable-win-x64.zip) | `93f831933c2f8463a37f9e3b84116c6082b35907cc8131c7f540d91edbf7279d` |
 
 下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 

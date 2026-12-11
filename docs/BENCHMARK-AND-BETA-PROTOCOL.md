@@ -36,7 +36,7 @@
 | 阶段 | 模式标签（`ModeTag`） | 最低轮次与单轮时长 | 判定门禁与复测规则 |
 |---|---|---|---|
 | **Phase A1（前置基线）** | `off`（Windows 默认调度） | **>= 3 轮**（或夹心前 2 轮 + 后 1–2 轮合计 >= 3 轮），单轮有效采集 **>= 30 秒**（推荐 **60 秒**，延迟启动 `5 秒`） | 记录初始热平衡下的系统原生帧时间分布。 |
-| **Phase B（待测策略）** | `gentle` / `v7` / `v8` / `v9` / `v10` | **>= 3 轮**，单轮有效采集 **>= 30 秒**（推荐 **60 秒**，与基线严格等长） | 切换策略后等待 `10–15 秒` 让线程收敛稳定再开始计时采集；若对比多个档位，可排为 `A1 -> B1 -> B2 -> A2`。 |
+| **Phase B（待测策略）** | `g0` / `s1` / `d2` / `x3` / `p0` | **>= 3 轮**，单轮有效采集 **>= 30 秒**（推荐 **60 秒**，与基线严格等长） | 切换策略后等待 `10–15 秒` 让线程收敛稳定再开始计时采集；若对比多个档位，可排为 `A1 -> B1 -> B2 -> A2`。 |
 | **Phase A2（后置闭合基线）** | `off`（切回 Windows 默认调度） | **>= 1–3 轮**（推荐首 2 轮 + 尾 2 轮 `off`，单轮与 A1 等长） | **基线漂移硬门禁**：首尾 `off` 基线的 `Avg FPS` 极差漂移必须 **`<= 5.0%`**（社区众测准入门槛）；实验室严苛级报告由 `PresentMonReportBuilder` 按 **`Avg FPS` 极差 `<= 3.0%`、`1% Low` 极差 `<= 6.0%`** 自动执行漂移审计。若漂移超标，说明笔记本/机箱发生热积聚降频或场景不一致，整组数据作废，待风扇散热平衡后重测。 |
 
 ---
@@ -47,13 +47,13 @@
 
 | 游戏名称 | 目标进程名（`ExeName`） | 反作弊与约束 | 推荐对比档位 | 标准化可复现测试场景（`>= 30–60s × 3`） |
 |---|---|---|---|---|
-| **Counter-Strike 2 (CS2)** | `cs2.exe` | VAC | `V8`（双擎）/ `V9`（穹顶）/ `V10`（磐阵，Pro >=6 大核） | **确定性 Demo 回放或创意工坊基准图**：使用本地录制的 5v5 烟闪交火 `.dem` 录像（控制台 `playdemo <name>`，跳过前 15 秒加载后固定采集同一 `60s` 时间轴窗口）或 CS2 FPS Benchmark 固定镜头脚本；启动项不改线程数，锁定画质预设。 |
-| **永劫无间 (Naraka: Bladepoint)** | `NarakaBladepoint.exe` | NEAC（`HardBind=OFF`） | 台式机 >=6 大核：`V10` / `V9`<br>笔记本 / Lite：`V8` / `V7` | **聚窟州自由练习岛 / 自定义单人演练房固定路线**：锁定 DX12、关闭帧生成，从出生点沿固定钩锁跳跃 + 3 名 AI 靶机连续振刀/奥义特效路线循环采集 `60s × 3`；若同时测试 `boot.config`，须拆分为 `off` vs `仅调度` vs `调度 + boot.config` 三组独立记录。 |
-| **三角洲行动 (Delta Force)** | `DeltaForceClient-Win64-Shipping.exe`（含 `_BE.exe`） | ACE（国服）/ BattlEye（国际服）<br>**强制 `HardBind=OFF`、`ReservedCpuSets=OFF`** | **`Gentle 2.0`（柔光）**（首选 Syrgrid Lite 或 Pro 柔光档） | **靶场 / 全面战场离线演练固定动线**：完成着色器预编译后，在靶场满靶位连续开镜射击 + 投掷烟雾弹折返跑动固定 `45–60s` 路线，每档连测 `3` 轮。 |
-| **无畏契约 (VALORANT)** | `VALORANT-Win64-Shipping.exe` | Riot Vanguard<br>**强制 `HardBind=OFF`、`ReservedCpuSets=OFF`** | **`Gentle 2.0`（柔光）**（推荐 Syrgrid Lite 零驱动版） | **训练场（The Range）固定技能压测序列**：开启“练习机器人（Practice Bots）”，释放冰墙 + 3 颗烟雾弹后沿固定横移急停射击路线持续 `45s × 3`；保持“原始输入缓冲（RawInputBuffer）”开关前后完全一致。 |
-| **英雄联盟 (League of Legends)** | `League of Legends.exe` | ACE（国服）/ Vanguard（全球服）<br>**强制 `HardBind=OFF`、`ReservedCpuSets=OFF`** | **`Gentle 2.0`（柔光）** 或软 `CpuSets` 下的 `V7`（凝锋） | **客户端 `.rofl` 录像 `1.0x` 后期大龙团战回放**：选取一场 25 分钟后 5v5 满技能龙坑团战录像，锁定视角跟随同一英雄，精确掐取同一游戏内时间戳（例如 `26:10–26:55` 共 `45s`），解除帧率上限，重复回放采集 `3` 轮。 |
-| **赛博朋克 2077 (Cyberpunk 2077)** | `Cyberpunk2077.exe` | 无内核反作弊（检验异构多核/双 CCD 吞吐与尾帧） | `V8` / `V9` / `V10` | **游戏内置基准测试（Built-in Benchmark）**：全程自动运镜约 `64s`，建议采用对 CPU 调度敏感的 `1080p` 或 `1440p` + **人群密度：高（Crowd Density: High）**，关闭帧生成，每种模式连续运行 `3` 次内置基准并采集有效运镜段。 |
-| **黑神话：悟空 (Black Myth: Wukong)** | `b1-Win64-Shipping.exe` | 无竞技反作弊（UE5 Lumen/Nanite 高并发流式加载代表） | `V8` / `V9` / `Gentle 2.0` + 两段式低优先级 Standby 护航 | **官方性能测试工具 / 固定土地庙跑图路线**：使用官方内置基准固定运镜（`>= 60s × 3`）或黑风山固定溪流跑图路线；测试核心调度延迟时建议关闭帧生成（或明确标注 `FG=OFF/ON`）。 |
+| **Counter-Strike 2 (CS2)** | `cs2.exe` | VAC | `D2`（双擎）/ `X3`（穹顶）/ `P0`（磐阵，Pro >=6 大核） | **确定性 Demo 回放或创意工坊基准图**：使用本地录制的 5v5 烟闪交火 `.dem` 录像（控制台 `playdemo <name>`，跳过前 15 秒加载后固定采集同一 `60s` 时间轴窗口）或 CS2 FPS Benchmark 固定镜头脚本；启动项不改线程数，锁定画质预设。 |
+| **永劫无间 (Naraka: Bladepoint)** | `NarakaBladepoint.exe` | NEAC（`HardBind=OFF`） | 台式机 >=6 大核：`P0` / `X3`<br>笔记本 / Lite：`D2` / `S1` | **聚窟州自由练习岛 / 自定义单人演练房固定路线**：锁定 DX12、关闭帧生成，从出生点沿固定钩锁跳跃 + 3 名 AI 靶机连续振刀/奥义特效路线循环采集 `60s × 3`；若同时测试 `boot.config`，须拆分为 `off` vs `仅调度` vs `调度 + boot.config` 三组独立记录。 |
+| **三角洲行动 (Delta Force)** | `DeltaForceClient-Win64-Shipping.exe`（含 `_BE.exe`） | ACE（国服）/ BattlEye（国际服）<br>**强制 `HardBind=OFF`、`ReservedCpuSets=OFF`** | **`G0`（柔光）**（首选 Syrgrid Lite 或 Pro 柔光档） | **靶场 / 全面战场离线演练固定动线**：完成着色器预编译后，在靶场满靶位连续开镜射击 + 投掷烟雾弹折返跑动固定 `45–60s` 路线，每档连测 `3` 轮。 |
+| **无畏契约 (VALORANT)** | `VALORANT-Win64-Shipping.exe` | Riot Vanguard<br>**强制 `HardBind=OFF`、`ReservedCpuSets=OFF`** | **`G0`（柔光）**（推荐 Syrgrid Lite 零驱动版） | **训练场（The Range）固定技能压测序列**：开启“练习机器人（Practice Bots）”，释放冰墙 + 3 颗烟雾弹后沿固定横移急停射击路线持续 `45s × 3`；保持“原始输入缓冲（RawInputBuffer）”开关前后完全一致。 |
+| **英雄联盟 (League of Legends)** | `League of Legends.exe` | ACE（国服）/ Vanguard（全球服）<br>**强制 `HardBind=OFF`、`ReservedCpuSets=OFF`** | **`G0`（柔光）** 或软 `CpuSets` 下的 `S1`（凝锋） | **客户端 `.rofl` 录像 `1.0x` 后期大龙团战回放**：选取一场 25 分钟后 5v5 满技能龙坑团战录像，锁定视角跟随同一英雄，精确掐取同一游戏内时间戳（例如 `26:10–26:55` 共 `45s`），解除帧率上限，重复回放采集 `3` 轮。 |
+| **赛博朋克 2077 (Cyberpunk 2077)** | `Cyberpunk2077.exe` | 无内核反作弊（检验异构多核/双 CCD 吞吐与尾帧） | `D2` / `X3` / `P0` | **游戏内置基准测试（Built-in Benchmark）**：全程自动运镜约 `64s`，建议采用对 CPU 调度敏感的 `1080p` 或 `1440p` + **人群密度：高（Crowd Density: High）**，关闭帧生成，每种模式连续运行 `3` 次内置基准并采集有效运镜段。 |
+| **黑神话：悟空 (Black Myth: Wukong)** | `b1-Win64-Shipping.exe` | 无竞技反作弊（UE5 Lumen/Nanite 高并发流式加载代表） | `D2` / `X3` / `G0 柔光` + 两段式低优先级 Standby 护航 | **官方性能测试工具 / 固定土地庙跑图路线**：使用官方内置基准固定运镜（`>= 60s × 3`）或黑风山固定溪流跑图路线；测试核心调度延迟时建议关闭帧生成（或明确标注 `FG=OFF/ON`）。 |
 
 ---
 
@@ -93,15 +93,15 @@ Get-ChildItem -Filter "*.csv" | ForEach-Object {
 
 | 槽位编号 | 目标硬件平台类别 | 代表处理器 / 机身形态 | 推荐测试版本与重点验证项 | 当前公开数据状态 |
 |---|---|---|---|---|
-| `BETA-CPU-01` | AMD 单 CCD X3D 台式机 | `9800X3D` / `7800X3D` / `5800X3D` | Pro & Lite：`Gentle 2.0`（反作弊网游）与 `V9 / V10`（CS2 / 永劫无间 / 2077）尾帧对比 | 实验室 `9800X3D` 参考管线已就绪；开放社区多机复核 |
+| `BETA-CPU-01` | AMD 单 CCD X3D 台式机 | `9800X3D` / `7800X3D` / `5800X3D` | Pro & Lite：`G0 柔光`（反作弊网游）与 `X3 / P0`（CS2 / 永劫无间 / 2077）尾帧对比 | 实验室 `9800X3D` 参考管线已就绪；开放社区多机复核 |
 | `BETA-CPU-02` | AMD 双 CCD X3D 台式机 | `9950X3D` / `7950X3D` / `9900X3D` | Pro & Lite：跨 CCD 收敛、`LowPower` vs `Isolation` 后台模式在直播/录制双负载下的 `1% Low` | **`OPEN` — 公开招募实机 A-B-A 样本** |
 | `BETA-CPU-03` | AMD 双 CCD X3D 旗舰游戏本 | `Ryzen 9 9955HX3D` / `7945HX3D` | Pro & Lite：移动端功耗受限场景下 `LowPower` 副 CCD 休眠对帧稳定性与机身温度的影响 | **`OPEN` — 公开招募实机 A-B-A 样本** |
 | `BETA-CPU-04` | AMD Zen 4 / Zen 5 非 X3D | `9700X / 9600X / 9950X` / `8845HS` | Lite & Pro：6 核/8 核/16 核非大缓存机型 Core 0 后台剥离与两段式 Standby 净空收益 | **`OPEN` — 公开招募实机 A-B-A 样本** |
 | `BETA-CPU-05` | AMD 异构 Zen 5 + Zen 5c APU | `Ryzen AI 9 HX 370` / `AI 7 350` | Lite & Pro：验证仅剥离 `1–2` 颗 `Zen 5c` 保留高 IPC 混合游戏池在 3A 与网游中的防饥饿表现 + `NativeMemBench` | **`OPEN` — 公开招募实机 A-B-A 样本** |
-| `BETA-CPU-06` | Intel 12/13/14 代 P+E 台式机 | `i9-14900K / 13900K`、`i7-14700K`、`i5-13600K` | Pro & Lite：纯 P 核游戏池 + E 核后台隔离、`V10` 免进 BIOS 纯 P 核 `SMT0` 阵列对比 | **`OPEN` — 公开招募实机 A-B-A 样本** |
+| `BETA-CPU-06` | Intel 12/13/14 代 P+E 台式机 | `i9-14900K / 13900K`、`i7-14700K`、`i5-13600K` | Pro & Lite：纯 P 核游戏池 + E 核后台隔离、`P0` 免进 BIOS 纯 P 核 `SMT0` 阵列对比 | **`OPEN` — 公开招募实机 A-B-A 样本** |
 | `BETA-CPU-07` | Intel 13/14 代 HX/H 游戏本 | `i9-14900HX / 13900HX`、`i7-13700H`、`i5-13500H` | Pro & Lite：移动散热墙下 E 核吃掉后台录制/浏览器负载后的 `0.1% Low` 顿卡改善 | **`OPEN` — 公开招募实机 A-B-A 样本** |
 | `BETA-CPU-08` | Intel Core Ultra 100H 三层异构本 | `Core Ultra 9 185H` / `Ultra 7 155H` | Lite & Pro：验证 `P + E + SoC LP-E` 三层分级与阻止线程落入无 L3 `LP-E` 岛核的实机帧时间 | **`OPEN` — 公开招募实机 A-B-A 样本** |
-| `BETA-CPU-09` | Intel Core Ultra 200S / 200HX (Arrow Lake) | `Core Ultra 9 285K` / `Ultra 7 265K` / `275HX` | Pro & Lite：无超线程（HT-less）P+E 架构下 `V8 / V9` 双首核热距排布与 CUDIMM 内存测速 | **`OPEN` — 公开招募实机 A-B-A 样本** |
+| `BETA-CPU-09` | Intel Core Ultra 200S / 200HX (Arrow Lake) | `Core Ultra 9 285K` / `Ultra 7 265K` / `275HX` | Pro & Lite：无超线程（HT-less）P+E 架构下 `D2 / X3` 双首核热距排布与 CUDIMM 内存测速 | **`OPEN` — 公开招募实机 A-B-A 样本** |
 | `BETA-CPU-10` | Intel Core Ultra 200V (Lunar Lake) | `Core Ultra 7 258V` / `Ultra 9 288V`（轻薄本/掌机） | **Syrgrid Lite** 首选：验证 `4P + 4 LP-E` 自动吸收 2 颗较强 E 核扩充至 6 线程游戏池的防饥饿效果 | **`OPEN` — 公开招募实机 A-B-A 样本** |
 
 ### 5.2 Beta 测试员安全准入与一键回滚检查单（必读）
@@ -160,7 +160,7 @@ Select-String -Path .\*.md, .\*.json, .\*.csv -Pattern 'C:\\Users\\|Bearer\s+|li
 | 模式 (`ModeTag`) | 轮次 | Avg FPS (中位数) | 1% Low P99 (FPS) | 1% Low Avg (FPS) | 0.1% Low P99.9 (FPS) | >25ms 顿卡均值 | Syrgrid 总 CPU% / 内存 MB |
 |---|---|---|---|---|---|---|---|
 | `off` (A1+A2 基线) | 4 | — | — | — | — | — | — |
-| `<对比档位如 v8/gentle>` | 3 | — (`+X.X%`) | — (`+X.X%`) | — (`+X.X%`) | — (`+X.X%`) | — | — |
+| `<对比档位如 d2/g0>` | 3 | — (`+X.X%`) | — (`+X.X%`) | — (`+X.X%`) | — (`+X.X%`) | — | — |
 
 #### 4. 原始 PresentMon CSV SHA-256 校验清单
 - `<file_off_1.csv>` : `<64位小写sha256>`
