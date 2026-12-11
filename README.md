@@ -8,14 +8,14 @@
     原生 NVIDIA 显卡超频与温控（零 RTCore64） · 系统重装与驱动连续性工作台（离线 WinPE） · AMD &amp; Intel CPU 调校与自动寻优 · DDR5 / LPDDR5X 内存分析 ·「柔光 / 凝锋 / 双擎 / 穹顶 / 磐阵」五档核心调度 · Syrgrid Lite V4 零 Ring-0 驱动轻量版 · 可导出 PresentMon A-B-A 评测报告
   </p>
   <p>
-    <code>v1.5.11</code> ·
+    <code>v1.5.12</code> ·
     <code>Windows 10 / 11 x64</code> ·
     <code>AMD &amp; Intel · Desktop &amp; Laptop</code> ·
     <code>零 WinRing0 · 零 RTCore64 · Pro(PawnIO) / Lite(零驱动)</code>
   </p>
   <p>
-    <a href="https://github.com/timexingxin/Syrgrid/releases/latest"><strong>下载 v1.5.11</strong></a> ·
-    <a href="#v1511-更新亮点">v1.5.11 更新亮点</a> ·
+    <a href="https://github.com/timexingxin/Syrgrid/releases/latest"><strong>下载 v1.5.12</strong></a> ·
+    <a href="#v1512-更新亮点">v1.5.12 更新亮点</a> ·
     <a href="#安全架构与权限透明">安全架构与信任说明</a> ·
     <a href="#性能实测与可复现数据规范">PresentMon 可复现评测</a> ·
     <a href="#自研核心调度引擎柔光--凝锋--双擎--穹顶--磐阵">五档核心调度</a> ·
@@ -25,20 +25,20 @@
 
 ---
 
-## v1.5.11 更新亮点
+## v1.5.12 更新亮点
 
-> 构建日期：`2026-12-09`
+> 构建日期：`2026-12-10`
 
-### 1. 五档核心调度 2.0 全面闭环：磐阵 2.0（极限稳 Low 帧）与双擎 2.0（3A 多核满吞吐）
-- **磐阵 2.0（PureCore V10 · 纯物理核极限稳 Low 帧堡垒 · Pro）**：在免进 BIOS 单游戏纯物理真核阵列（1 线程独享整颗核心 L1/L2 与执行端口）基础上，新增**单 LP 末位弱真核噪声下沉（`NoiseSink`）**，将着色器编译、异步加载与资产回收隔离至末位最弱纯真核并严格保护主核与在池渲染核（音频线程零下沉）；配合硬排噪声核的热距逃生簇、零全局 `PriorityBoost` 锁死与 5s 稳态轻巡检，专攻最高最稳 `1% / 0.1% Low` 帧。
-- **双擎 2.0（DualEngine V8 · 3A 开放世界多核满吞吐专精 · Pro &amp; Lite）**：保持零二梯队侵入以释放最宽广的完整超线程引擎任务池（喂饱 DX12 / Vulkan / UE5 `TaskGraph`、Nanite 与光追多线程吞吐），同时将开放世界跑图过图的流式解压与着色器编译噪声下沉至末位弱核，主/副逃生核改选最冷洁净大核 SMT0，根除过图帧时间尖刺；内置主流 3A 大作自动识别推荐。
-- **稳态新线程有界补探与对称退位清理**：稳态轮询严控既有常驻线程采样上限（防反作弊句柄回调抖动），并对进图/团战阶段新创建的编译/加载线程提供每拍最多 4 条有界建档配额与 `Tier-4` 对称退位还原。
+### 1. 五档核心调度 2.0 全链路加固：热隔离防泄漏闭锁、下沉池重避让与无残留热切换
+- **磐阵 2.0（极限稳 Low 帧）与双擎 2.0（3A 多核满吞吐）**：在纯物理核单 LP 末位噪声下沉（`NoiseSink`）与全宽超线程引擎任务池基础上，强化首核回退后的 `NoiseSink` 动态重避让、普通 SMT 模式半拆保留核 `SMT1` 自动剔除，以及非托管 `HardBindProcess` 分支实时音频线程（`AudioRealtime`）零限核豁免。
+- **热隔离尾核防泄漏闭锁与柔光 2.0 热切换清理**：显式闭锁后台自定义语音分组（如 Discord / KOOK）在动态热隔离与磐阵 2.0 下的尾核防溢出策略（仅柔光 2.0 豁免）；消除穹顶 2.0 未检出第三管线时的窄域双写抖动，并在热切换至柔光 2.0 时自动还原前序模式线程级绑定残留。
 
-### 2. 两段式低优待机内存零驱逐净空与热隔离前台即时恢复（Pro &amp; Lite）
-- **两段式低优 Standby List 净空**：自动护航第一阶段优先调用 `MemoryPurgeLowPriorityStandbyList` 仅清理 `Priority 0` 冷废页，空闲达标即提前完成且完整保留预热保护窗，零冲刷高优游戏纹理与着色器热缓存。
-- **动态热隔离前台多进程即时恢复**：`Alt+Tab` 切回前台的桌面应用（含同名渲染/GPU 子进程组）自动穿透快路径即时恢复原始 `CpuSets`、硬亲和与三维优先级。
+### 2. 系统重装工作台三级磁盘风险判定、显卡甜点待机低功耗与 Standby 预热护航
+- **系统重装三级物理风险判定与续传完整性硬化（Pro）**：多硬盘环境自动优选异盘缓存；主流**单 SSD 双分区（`C:` + `D:` 同属 `Disk 0`）**完整支持使用 `D:` 下载镜像、备份驱动与单分区还原并以 `Warning` 明确同盘注意事项，仅在 `UEFI/MBR` 或 `LegacyBIOS/GPT` 整盘转表冲突时硬性 `Blocked`；强化无校验器/不定长流断点续传防损坏、工作区重解析点跨盘逃逸拦截与多扩展名 DOS 保留设备名重命名。
+- **显卡甜点锁频 P8 低功耗待机与残余崩溃哨兵保护（Pro）**：V-F 甜点削顶保留基础低频下限而不锁死恒定高电压，确保桌面待机回落 P8 低功耗；支持 `100% TGP` 封顶显卡向下调节功耗墙，传感器全失效时触发 `100%` 紧急风扇兜底，并保护前次蓝屏遗留的 `gpu-applying.sentinel` 不被提前退出实例误删。
+- **两段式 Standby 预热期护航、游戏扫描词边界匹配与 Lite 快照回滚隔离（Pro &amp; Lite）**：`GamePreCache` 预热进行中自动抑制 30s 待机净空定时器，补充采样退化守卫；游戏库扫描改用词边界匹配并过滤未装完/DLC 清单；Lite 快照与检查点回滚逐项复验安全白名单并阻断底层硬件类快照回滚。
 
-### 3. 系统重装工作台硬化与承继核心能力（自 v1.5.7 – v1.5.10 持续演进）
+### 3. 承继核心能力（自 v1.5.7 – v1.5.11 持续演进）
 - **10 款精选系统下载库 + 预置/启动单飞互斥硬化（Pro）**：内置千恋 QLWH 23H2/26H2、DunOS Win11/Win10 纯净版、ApexOS Win10 极致性能版、XOS 11 及官方专业版共 10 款系统下载库（预置 64 位 `SHA-256` 校验）；强化预置、回滚与启动单飞互斥锁、GBK 编码预检与 `TPM/LabConfig` 独立开关拆分。
 - **原生显卡超频与温控工作台 + `StartupGpuGuard` 45 秒掉驱动（TDR）熔断（Pro）**：直接调用系统签名 **`nvapi64.dll` + `nvml.dll`**（**零 `RTCore64.sys`、零 `WinRing0`**），覆盖 RTX 50 Blackwell 及 RTX 20 / 30 / 40 系核心/显存频偏、功耗墙与温度墙联动、**V-F 定点降压锁频曲线**、三模风扇曲线（`>=85°C` 强制升温护栏、退出自动交还 VBIOS）与 5 槽位预设。
 - **Syrgrid Lite V4 零 Ring-0 驱动版与双版物理隔离**：物理剥离 `CoreForge.HardwareWorker.exe` 与 `PawnIO_setup.exe`，标准用户 `asInvoker` 零 UAC 开箱启动，内置 Steam / Epic / Riot / WeGame 游戏自动扫描、2 档反作弊友好调度与安全低延迟优化，数据目录、计划任务与更新通道同 Pro 彻底隔离。
@@ -158,13 +158,13 @@
 
 ## 官方下载与文件校验（SHA-256）
 
-> 当前公开 Release 版本为 **`v1.5.11`**（构建日期：`2026-12-09`）；全部版本及 `SHA256SUMS.txt`、`build-provenance.json`、`SECURITY-AND-TRUST.md` 均可在 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases) 获取。
+> 当前公开 Release 版本为 **`v1.5.12`**（构建日期：`2026-12-10`）；全部版本及 `SHA256SUMS.txt`、`build-provenance.json`、`SECURITY-AND-TRUST.md` 均可在 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases) 获取。
 
 | 安装方式 | 文件名 | 大小 | 下载地址 | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `184.48 MB` | [下载 v1.5.11 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.11/Syrgrid-Setup-win-x64.exe) | `6fdb8740b8b1b55971a40cd50f9c5f34de68f8f207dd01eb11c3079f0b899a87` |
-| **Pro 绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `111.82 MB` | [下载 v1.5.11 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.11/Syrgrid-Portable-win-x64.zip) | `4e534d251fd97684a1514c7be5c552d212edcf4e91585bd443fd99ab50a632c2` |
-| **Lite 零内核驱动轻量便携版** | `SyrgridLite-Portable-win-x64.zip` | `74.46 MB` | [下载 v1.5.11 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.11/SyrgridLite-Portable-win-x64.zip) | `96d29e2cf6d1ebf6418782a4de1330a39fa1a5b08084496fb1efc3ffe4c76aba` |
+| **Pro 单文件快速安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `184.50 MB` | [下载 v1.5.12 安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.12/Syrgrid-Setup-win-x64.exe) | `8f4bf94ea48c183bbc0de805be8b1c3332ef5c5f2c65dd4b9e2b15cfd5758605` |
+| **Pro 绿色免安装压缩包** | `Syrgrid-Portable-win-x64.zip` | `111.84 MB` | [下载 v1.5.12 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.12/Syrgrid-Portable-win-x64.zip) | `c0236e61d5dafdd5bef9ae02959a32a9d511599dc2b8e21ec8545c524838160d` |
+| **Lite 零内核驱动轻量便携版** | `SyrgridLite-Portable-win-x64.zip` | `74.47 MB` | [下载 v1.5.12 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.5.12/SyrgridLite-Portable-win-x64.zip) | `b34ff47a13c59886ad0f3739446d1b0121b0be1aebc6199d3e38227c339d849c` |
 
 运行前独立核验命令（PowerShell）：
 
