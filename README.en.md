@@ -10,7 +10,7 @@
     <strong>Syrgrid Pro (Full Workbench)</strong>: 5-Tier Core Scheduler 2.0 · *Delta Force* &amp; *Naraka* Game Studio · Full-Load Auto-OC &amp; Direct BIOS Write · Native Signed NVIDIA GPU OC · One-Click OS Reinstall
   </p>
   <p>
-    <code>v1.7.0</code> ·
+    <code>v1.7.1</code> ·
     <code>Windows 10 / 11 x64</code> ·
     <code>Built-in ZH/EN Bilingual UI</code> ·
     <code>AMD &amp; Intel · Desktop / Laptop</code> ·
@@ -18,7 +18,7 @@
     <code>Lite (Zero Kernel Driver) / Pro (Signed PawnIO)</code>
   </p>
   <p>
-    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.0"><strong>Download v1.7.0</strong></a> ·
+    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.1"><strong>Download v1.7.1</strong></a> ·
     <a href="#pro-vs-lite-dual-edition-positioning">Pro vs Lite</a> ·
     <a href="#core-allocation-and-5-tier-game-scheduler">5-Tier Core Scheduler</a> ·
     <a href="#full-spectrum-deep-hardware-tuning">Deep Hardware Tuning</a> ·
@@ -150,7 +150,7 @@ Reinstalling a clean Windows gaming environment no longer requires USB flash dri
 
 ## Game Studio (*Delta Force* &amp; *Naraka*) and Verifiable Trust Architecture
 
-`v1.7.0` ships **full-stack Simplified Chinese / English live bilingual UI** across Syrgrid Pro, Syrgrid Lite, system tray menus, and the single-file installer (with automatic Windows UI language detection on first launch), introduces a dedicated **Game Studio** for *Delta Force* and *Naraka: Bladepoint*, and hardens community preset and update supply-chain integrity (backed by `1,346` automated Release contract and security regression tests):
+`v1.7.1` ships **full-stack Simplified Chinese / English live bilingual UI** across Syrgrid Pro, Syrgrid Lite, system tray menus, and the single-file installer (with automatic Windows UI language detection on first launch), features the dedicated **Game Studio** for *Delta Force* and *Naraka: Bladepoint*, and hardens community preset, Lite/Pro isolation, and update supply-chain integrity (backed by `1,350+` automated Release contract and security regression tests):
 
 - ***Delta Force* ACE-Safe One-Click Suite &amp; DLSS 4.5 Model Selector (Pro &amp; Lite)**: Orchestrates an ACE-safe OS low-latency preset (`0.500 ms` timer, windowed flip optimizations, shortest keyboard repeat, NIC TCP NoDelay—strictly excluding high-risk OS/defender overrides), links pure user-mode **Gentle 2.0** scheduling + Dynamic Hot Isolation, detects conflicting static `ReservedCpuSets` with 1-click clearing, and binds official NVAPI DRS (`0x10E41DF3`) for 5 **DLSS 4 / 4.5 model presets** (`Latest 0x00FFFFFF`, `Preset M 0x0D`, `Preset K 0x0B`, `Preset L 0x0C`, `Default`) calibrated for latest official NVIDIA WHQL drivers (`591.44+` / `617.47+`). Zero `.ini` or `.dll` file tampering, paired with an interactive 16-item competitive graphics checklist.
 - ***Naraka: Bladepoint* Dedicated Studio (Pro)**: Consolidates one-click low-latency tuning, shortest keyboard repeat, dedicated NVIDIA 3D/DLSS 4.5 presets, the full 31-parameter `boot.config` readback/thread-alignment workbench, and an interactive in-game checklist.
@@ -168,13 +168,13 @@ Reinstalling a clean Windows gaming environment no longer requires USB flash dri
 
 ## Official Downloads and Offline Verification
 
-All official release packages and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.0). Community builds compiled without an active commercial OV/EV or Azure Trusted Signing certificate honestly report `authenticodeSigned: false` in `build-provenance.json`.
+All official release packages and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.1). Community builds compiled without an active commercial OV/EV or Azure Trusted Signing certificate honestly report `authenticodeSigned: false` in `build-provenance.json`.
 
-| Release Asset | File Name | Size | Direct Download (v1.7.0) | SHA-256 Checksum |
+| Release Asset | File Name | Size | Direct Download (v1.7.1) | SHA-256 Checksum |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.48 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.0/Syrgrid-Setup-win-x64.exe) | `3383d0c4c787d77b1a9a9ca09fe5077ef579e2eaa0ac69bd05fad28f3f653e0b` |
-| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `112.80 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.0/Syrgrid-Portable-win-x64.zip) | `dccbd3b04e678a500f908d132d485c13e790b8b29f4c2e2b0da25db8a3898435` |
-| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `75.04 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.0/SyrgridLite-Portable-win-x64.zip) | `cabb5afe0ba11660bec45d12de9fb4a3f3e760c4918643a84b28e5e7f61fe884` |
+| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.58 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Setup-win-x64.exe) | `3458f23ee75fac30b96ac273a8246f6f2285cb3d11168cb96346fc6eea7299fb` |
+| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `112.90 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Portable-win-x64.zip) | `60a008dc9eb5a5fbb4500b3f8fc3a5fc8ac2bd15fcb59ee9ae6d9e9280c9e82b` |
+| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `75.12 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/SyrgridLite-Portable-win-x64.zip) | `e1cd03879cb83c0f2b1fe1b7d1bcb9c3945d084add912967d25e17182633dc86` |
 
 Verify `SHA-256` checksums, zero-driver Lite archive hygiene, and the absence of vulnerable third-party kernel drivers in Windows PowerShell before running:
 

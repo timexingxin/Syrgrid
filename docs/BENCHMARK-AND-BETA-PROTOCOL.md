@@ -1,6 +1,6 @@
 <p><kbd><a href="../README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./BENCHMARK-AND-BETA-PROTOCOL.en.md">English</a></p>
 
-# Syrgrid (v1.7.0) 可复现多平台游戏基准测试 SOP 与 Beta 众测招募协议
+# Syrgrid (v1.7.1) 可复现多平台游戏基准测试 SOP 与 Beta 众测招募协议
 
 本文档为硬件评测媒体、独立安全/性能审计人员与社区 Beta 众测玩家提供**标准化、可第三方复核、零个人隐私（Zero-PII）**的游戏性能基准测试标准作业程序（SOP）及众测提交流程。
 
@@ -87,9 +87,9 @@ Get-ChildItem -Filter "*.csv" | ForEach-Object {
 
 ## 5. 多平台 Beta 众测招募槽位表与安全回滚规范
 
-### 5.1 硬件平台众测招募槽位矩阵（v1.7.0 首批开放）
+### 5.1 硬件平台众测招募槽位矩阵（v1.7.1 首批开放）
 
-目前实验室已完成 `AMD Ryzen 7 9800X3D` 单 CCD X3D 参考管线与 `1,303+` 全拓扑自动化契约测试。为构建覆盖全阵营桌面与笔记本的公开实测数据库，现面向真实玩家开放以下 **10 类标准化硬件众测槽位**（每个槽位目标征集 `>= 3` 台不同主板/散热条件独立机器的完整 A-B-A 原始 CSV 包）：
+目前实验室已完成 `AMD Ryzen 7 9800X3D` 单 CCD X3D 参考管线与 `1,350+` 全拓扑自动化契约测试。为构建覆盖全阵营桌面与笔记本的公开实测数据库，现面向真实玩家开放以下 **10 类标准化硬件众测槽位**（每个槽位目标征集 `>= 3` 台不同主板/散热条件独立机器的完整 A-B-A 原始 CSV 包）：
 
 | 槽位编号 | 目标硬件平台类别 | 代表处理器 / 机身形态 | 推荐测试版本与重点验证项 | 当前公开数据状态 |
 |---|---|---|---|---|
@@ -137,10 +137,10 @@ Select-String -Path .\*.md, .\*.json, .\*.csv -Pattern 'C:\\Users\\|Bearer\s+|li
 提交众测数据包时，请将同一组 A-B-A 采集的 **`原始 *.csv` + `*.meta.json` + `report.json` + `report.md`** 打包为 `.zip`，并附上以下脱敏摘要单：
 
 ```markdown
-### Syrgrid v1.7.0 社区 Beta A-B-A 基准提交单（Zero-PII）
+### Syrgrid v1.7.1 社区 Beta A-B-A 基准提交单（Zero-PII）
 
 - **对应招募槽位**：`BETA-CPU-XX`（例如 `BETA-CPU-02`）
-- **测试发行版与版本号**：`Syrgrid Pro v1.7.0` / `Syrgrid Lite v1.7.0`
+- **测试发行版与版本号**：`Syrgrid Pro v1.7.1` / `Syrgrid Lite v1.7.1`
 - **测试赛道**：`Track-Clean（纯净桌面）` / `Track-Multitask（固定后台：如 OBS 1080p60 本地录制）`
 
 #### 1. 硬件与系统环境快照

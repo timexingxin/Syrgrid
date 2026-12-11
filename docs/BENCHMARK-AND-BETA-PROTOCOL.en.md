@@ -1,6 +1,6 @@
 <p><kbd><a href="../README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./BENCHMARK-AND-BETA-PROTOCOL.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid (v1.7.0) Reproducible Multi-Platform Game Benchmark SOP &amp; Open Beta Protocol
+# Syrgrid (v1.7.1) Reproducible Multi-Platform Game Benchmark SOP &amp; Open Beta Protocol
 
 This specification defines a **standardized, third-party verifiable, Zero-PII** game performance Standard Operating Procedure (SOP) and community Beta submission protocol for hardware reviewers, independent performance/security auditors, and Beta testers.
 
@@ -88,9 +88,9 @@ Get-ChildItem -Filter "*.csv" | ForEach-Object {
 
 ## 5. Open Beta Hardware Recruitment Slots &amp; Safety Rollback Checklist
 
-### 5.1 Hardware Platform Beta Recruitment Matrix (v1.7.0 Cohort)
+### 5.1 Hardware Platform Beta Recruitment Matrix (v1.7.1 Cohort)
 
-In addition to our `AMD Ryzen 7 9800X3D` single-CCD X3D reference pipeline and `1,303+` automated multi-topology contract tests, Syrgrid is recruiting real-world community A-B-A proof packs across **10 canonical desktop and mobile hardware slots** (targeting `>= 3` independent motherboards/cooling setups per slot):
+In addition to our `AMD Ryzen 7 9800X3D` single-CCD X3D reference pipeline and `1,350+` automated multi-topology contract tests, Syrgrid is recruiting real-world community A-B-A proof packs across **10 canonical desktop and mobile hardware slots** (targeting `>= 3` independent motherboards/cooling setups per slot):
 
 | Slot ID | Target Hardware Platform Class | Representative CPUs / Form Factors | Recommended Edition &amp; Primary Validation Focus | Current Public Data Status |
 |---|---|---|---|---|
@@ -138,10 +138,10 @@ Select-String -Path .\*.md, .\*.json, .\*.csv -Pattern 'C:\\Users\\|Bearer\s+|li
 Package the session's **raw `*.csv` + `*.meta.json` + `report.json` + `report.md` (and `.proof.json` if exported)** into a single `.zip` archive alongside this summary card:
 
 ```markdown
-### Syrgrid v1.7.0 Community Beta A-B-A Benchmark Submission (Zero-PII)
+### Syrgrid v1.7.1 Community Beta A-B-A Benchmark Submission (Zero-PII)
 
 - **Target Beta Slot**: `BETA-CPU-XX` (e.g., `BETA-CPU-02`)
-- **Edition & Version**: `Syrgrid Pro v1.7.0` / `Syrgrid Lite v1.7.0`
+- **Edition & Version**: `Syrgrid Pro v1.7.1` / `Syrgrid Lite v1.7.1`
 - **Test Track**: `Track-Clean (Pure Desktop)` / `Track-Multitask (Fixed Background: e.g., OBS 1080p60 Local Recording)`
 
 #### 1. Hardware & OS Environment Snapshot

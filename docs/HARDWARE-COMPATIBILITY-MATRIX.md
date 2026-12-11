@@ -1,8 +1,8 @@
 <p><kbd><a href="../README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./HARDWARE-COMPATIBILITY-MATRIX.en.md">English</a></p>
 
-# Syrgrid (v1.7.0) 多平台硬件与反作弊兼容性矩阵
+# Syrgrid (v1.7.1) 多平台硬件与反作弊兼容性矩阵
 
-本文档定义 Syrgrid `v1.7.0`（含零内核驱动版 **Syrgrid Lite** 与完整硬件版 **Syrgrid Pro**）在主流 AMD / Intel 处理器拓扑、显卡架构、桌面与移动内存子系统以及主流内核级反作弊环境下的**真实支持能力、降级边界与推荐配置**。
+本文档定义 Syrgrid `v1.7.1`（含零内核驱动版 **Syrgrid Lite** 与完整硬件版 **Syrgrid Pro**，全系内置中/英双语实时切换）在主流 AMD / Intel 处理器拓扑、显卡架构、桌面与移动内存子系统以及主流内核级反作弊环境下的**真实支持能力、降级边界与推荐配置**。
 
 关联文档：
 - 项目总览主页：[../README.md](../README.md)（English: [../README.en.md](../README.en.md)）
@@ -19,7 +19,7 @@
 | 状态标签 | 工程含义 | 当前证据基础 |
 |---|---|---|
 | `Real-HW Verified` | **实机闭环已验证**：已在真实物理硬件上完成拓扑探测、调度下发、传感器/超频回读及 PresentMon A-B-A 采样闭环 | 实机硬件日志、快照回读与 PresentMon 原始 CSV（含 SHA-256） |
-| `Contract & Sim Verified` | **自动化契约与拓扑回归已验证**：已在 `1,303+` 自动化测试集中覆盖该平台的真实 `EfficiencyClass` / L3 / CCD / VBIOS / SMBIOS 拓扑与安全护栏断言 | `CoreForge.Core.Tests` + `CoreForge.Engine.Tests` 全量回归（同步开放社区 Beta 实机采样槽位） |
+| `Contract & Sim Verified` | **自动化契约与拓扑回归已验证**：已在 `1,350+` 自动化测试集中覆盖该平台的真实 `EfficiencyClass` / L3 / CCD / VBIOS / SMBIOS 拓扑与安全护栏断言 | `CoreForge.Core.Tests` + `CoreForge.Engine.Tests` 全量回归（同步开放社区 Beta 实机采样槽位） |
 | `Graceful Read-Only` | **诚实只读 / 优雅降级**：硬件底层不支持或固件焊死（如非 NVIDIA 显卡超频、板载 LPDDR5X 时序写入），服务端显式返回 `OpStatus.Unavailable` 并保留只读遥测与通用调度 | 服务端硬门控 + WMI / `SetupDi` / `NativeMemBench` 只读路径 |
 | `Open Beta Slot` | **社区 Beta 实机招募中**：功能与安全护栏已就绪，正在按标准 A-B-A 协议征集更多 OEM 主板/笔记本机型的实机基准数据包 | 见 [BENCHMARK-AND-BETA-PROTOCOL.md](BENCHMARK-AND-BETA-PROTOCOL.md) 招募表 |
 

@@ -1,8 +1,8 @@
 <p><kbd><a href="./README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./SECURITY-AND-TRUST.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
+# Syrgrid (v1.7.1) Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
 
-This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, and current Authenticode signing posture.
+This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio `v1.7.1`) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, and current Authenticode signing posture.
 
 ---
 
@@ -15,7 +15,7 @@ To serve mainstream competitive players who demand **zero kernel drivers, zero s
 | Host Binary &amp; UAC Manifest | `SyrgridLite.exe`, `asInvoker` (launches directly under standard user privileges with zero startup UAC prompt) | `CoreForge.Host.exe`, `requireAdministrator` |
 | Ring-0 Kernel Drivers | **Zero kernel drivers**: never bundles, installs, or loads `PawnIO`, `WinRing0`, or any third-party `.sys` driver | Uses only the open-source, officially signed **PawnIO** driver on demand (strictly zero `WinRing0`) |
 | Privileged Hardware Subprocess | **None** (`worker\CoreForge.HardwareWorker.exe` is physically excluded at compile and package time) | Dedicated `worker\CoreForge.HardwareWorker.exe` subprocess that can be toggled off from the top bar at any time |
-| Low-Level Hardware Write Surface | **None** (zero SMU / MSR / SMN / BIOS / GPU OC / voltage / clock / DRAM timing write capability; all `gpu.oc.*` and hardware-write RPCs are hard-blocked server-side) | AMD RSMU / atomic `AMD_ACPI` transactions + 13 allowlisted Intel MSRs + OS-signed NVIDIA `nvapi64.dll` / `nvml.dll` native GPU OC &amp; thermal control (zero `RTCore64.sys`) |
+| Low-Level Hardware Write Surface | **None** (zero SMU / MSR / SMN / BIOS / GPU OC / voltage / clock / DRAM timing write capability; all `gpu.oc.*`, hardware-write RPCs, and Pro hardware-OC checkpoint rollbacks are hard-blocked server-side) | AMD RSMU / atomic `AMD_ACPI` transactions + 13 allowlisted Intel MSRs + OS-signed NVIDIA `nvapi64.dll` / `nvml.dll` native GPU OC &amp; thermal control (zero `RTCore64.sys`) |
 | Game Scheduling &amp; System Tuning | Calls documented Win32 user-mode scheduling APIs only (zero DLL injection, zero hooking, zero game memory reads); OS-level tweaks prompt on demand | Full 5-tier Core Scheduler 2.0, granular Windows kernel tuning matrix, and low-level silicon tuning |
 | Data / Autostart / Update Isolation | `%LOCALAPPDATA%\SyrgridLite`; `\SyrgridLite\Autostart` (`LeastPrivilege`); accepts `SyrgridLite-*` update packages only and hard-blocks Pro packages | `%LOCALAPPDATA%\CoreForgeStudio`; `\CoreForgeStudio\Autostart` (`HighestAvailable`); accepts Pro update packages only and excludes Lite packages |
 

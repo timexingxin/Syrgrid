@@ -1,21 +1,21 @@
 <p><kbd><a href="./README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./SECURITY-AND-TRUST.en.md">English</a></p>
 
-# Syrgrid 安全架构、权限边界与可核验信任说明
+# Syrgrid (v1.7.1) 安全架构、权限边界与可核验信任说明
 
-本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名状态。
+本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio `v1.7.1`）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名状态。
 
 ---
 
 ## 1. 双版本安全边界对比：Syrgrid Lite（零内核驱动）vs Syrgrid Pro（签名 PawnIO）
 
-为满足大众游戏玩家对“零内核驱动、零开箱提权、反作弊友好”的刚性需求，同时保留硬件极客对底层超频与微调的控制力，Syrgrid 提供**物理级隔离**的两个独立发行版：
+为满足大众游戏玩家对“零内核驱动、零开箱提权、反作弊友好”的刚性需求，同时保留硬件极客对底层超频与微调的控制力，Syrgrid 提供**物理级隔离**的两个独立发行版（全系桌面客户端原生内置简体中文 / English 实时切换）：
 
 | 安全维度 | Syrgrid Lite（零内核驱动大众版） | Syrgrid Pro（硬件极客完整版） |
 |---|---|---|
 | 主程序与清单权限 | `SyrgridLite.exe`，`asInvoker`（标准用户直接启动，零 UAC 开箱弹窗） | `CoreForge.Host.exe`，`requireAdministrator` |
 | Ring-0 内核驱动 | **零内核驱动**：不附带、不安装、不加载 `PawnIO`、`WinRing0` 或任何第三方驱动 | 仅使用开源官方签名的 **PawnIO**（绝不含 WinRing0） |
 | 特权硬件子进程 | **无**（物理不构建、不打包 `worker\CoreForge.HardwareWorker.exe`） | 独立可随时启停的 `worker\CoreForge.HardwareWorker.exe` |
-| 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 显卡超频 / 电压 / 频率 / 内存时序写入能力；`gpu.oc.*` 全系 RPC 在服务端硬拦截） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR + 系统签名 NVIDIA `nvapi64.dll` / `nvml.dll` 原生显卡超频与温控（零 `RTCore64.sys`） |
+| 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 显卡超频 / 电压 / 频率 / 内存时序写入能力；`gpu.oc.*` 全系 RPC 与含硬件超频子域的快照回滚均在服务端硬拦截） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR + 系统签名 NVIDIA `nvapi64.dll` / `nvml.dll` 原生显卡超频与温控（零 `RTCore64.sys`） |
 | 游戏调度与系统优化 | 仅调用公开 Win32 用户态调度 API（不注入 DLL、不 Hook、不读游戏内存）；需系统级权限的优化项按需提示 | 完整五档核心调度、系统内核调优与硬件底层超频 |
 | 数据目录 / 自启 / 更新隔离 | `%LOCALAPPDATA%\SyrgridLite`；`\SyrgridLite\Autostart`（`LeastPrivilege`）；仅接收 `SyrgridLite-*` 更新包并硬拦截 Pro 包 | `%LOCALAPPDATA%\CoreForgeStudio`；`\CoreForgeStudio\Autostart`（`HighestAvailable`）；仅接收 Pro 更新包并排除 Lite 包 |
 
@@ -80,7 +80,7 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
 Syrgrid **不包含任何遥测统计、埋点上报、崩溃日志自动上传或账号跟踪代码**。应用仅在以下三种明确场景发起受限 HTTPS 请求：
 
 1. **检查更新**：访问 `https://api.github.com/repos/timexingxin/Syrgrid/releases/latest`（可在“设置 -> 软件更新”关闭启动自动检查）。
-2. **应用内更新下载**：仅允许从官方 GitHub Releases 域名或白名单公开镜像下载；**强制关闭无校验自动重定向**，逐跳校验重定向目标为 HTTPS 白名单域名；镜像下载**强制要求 64 位 SHA-256 校验**；提权状态下将更新脚本暂存于仅管理员可写的 `%PROGRAMDATA%\CoreForgeStudio\Updates\` 目录。
+2. **应用内更新与系统镜像下载**：仅允许从官方 GitHub Releases 域名或白名单公开镜像下载；**强制关闭无校验自动重定向**，逐跳校验重定向目标为 HTTPS 白名单域名；镜像下载**强制要求 64 位 SHA-256 校验**（配套 `SYRGM1` 离线签名清单验签与自定义镜像 DNS 私网/回环反 SSRF 拦截）；提权状态下将更新脚本暂存于仅管理员可写的 `%PROGRAMDATA%\CoreForgeStudio\Updates\` 目录。
 3. **WebView2 缺失兜底**：若内嵌引导组件不可用，仅从微软官方 `https://go.microsoft.com/fwlink/p/?LinkId=2124703` 拉取并在执行前通过 `WinVerifyTrust` 校验其由 `Microsoft Corporation` 签署。
 
 完全离线环境下，Syrgrid 的所有本地监测、调度、调优与超频功能均可正常运行。

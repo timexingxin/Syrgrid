@@ -1,8 +1,8 @@
 <p><kbd><a href="../README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./HARDWARE-COMPATIBILITY-MATRIX.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid (v1.7.0) Multi-Platform Hardware &amp; Anticheat Compatibility Matrix
+# Syrgrid (v1.7.1) Multi-Platform Hardware &amp; Anticheat Compatibility Matrix
 
-This specification defines the **verified capabilities, graceful read-only fallback boundaries, and recommended configurations** of Syrgrid `v1.7.0`—covering both the zero-kernel-driver **Syrgrid Lite** edition and the full hardware workbench **Syrgrid Pro**—across modern AMD and Intel CPU topologies, GPU architectures, desktop and mobile memory subsystems, and kernel-level anticheat environments.
+This specification defines the **verified capabilities, graceful read-only fallback boundaries, and recommended configurations** of Syrgrid `v1.7.1`—covering both the zero-kernel-driver **Syrgrid Lite** edition and the full hardware workbench **Syrgrid Pro** (both with built-in Simplified Chinese / English live UI switching)—across modern AMD and Intel CPU topologies, GPU architectures, desktop and mobile memory subsystems, and kernel-level anticheat environments.
 
 Related documents:
 - Project Overview Home: [../README.en.md](../README.en.md) (简体中文: [../README.md](../README.md))
@@ -19,7 +19,7 @@ To maintain strict engineering honesty, every hardware platform slot in this mat
 | Status Tier | Engineering Meaning | Underlying Evidence Basis |
 |---|---|---|
 | `Real-HW Verified` | **Closed-loop physical hardware verification complete**: topology discovery, scheduler dispatch, sensor/overclock readback, and PresentMon A-B-A capture verified end-to-end on physical silicon | Physical hardware logs, snapshot readbacks, and raw PresentMon `.csv` captures (with SHA-256 digests) |
-| `Contract & Sim Verified` | **Automated contract &amp; topology regression verified**: real-world `EfficiencyClass`, asymmetric L3, CCD, VBIOS, SMBIOS, and safety-guard invariants covered across `1,303+` automated tests | Full `CoreForge.Core.Tests` + `CoreForge.Engine.Tests` suite (paired with open community Beta hardware capture slots) |
+| `Contract & Sim Verified` | **Automated contract &amp; topology regression verified**: real-world `EfficiencyClass`, asymmetric L3, CCD, VBIOS, SMBIOS, and safety-guard invariants covered across `1,350+` automated tests | Full `CoreForge.Core.Tests` + `CoreForge.Engine.Tests` suite (paired with open community Beta hardware capture slots) |
 | `Graceful Read-Only` | **Honest read-only / graceful fallback**: hardware write interfaces are unsupported or firmware-locked (e.g., non-NVIDIA GPU OC, soldered LPDDR5X timing writes); server explicitly returns `OpStatus.Unavailable` while retaining read-only telemetry and user-mode scheduling | Server-side hard gates + WMI / `SetupDi` / `NativeMemBench` read-only paths |
 | `Open Beta Slot` | **Recruiting community A-B-A hardware packs**: functionality and safety guards are active; collecting standardized A-B-A benchmark proof bundles across diverse OEM motherboards and laptops | See slot roster in [./BENCHMARK-AND-BETA-PROTOCOL.en.md](./BENCHMARK-AND-BETA-PROTOCOL.en.md) |
 
