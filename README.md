@@ -3,7 +3,7 @@
   <h1>Syrgrid</h1>
   <p><strong>把繁琐的装机、超频与调优，做成一套可验证的桌面性能工作台</strong></p>
   <p>
-    一键重装精简电竞系统 · 满压自动超频与免进 BIOS 直写 · FlexCore 五档核心调度 · 原生显卡超频温控 · 零驱动 Lite 轻量版
+    一键重装精简电竞系统 · 满压自动超频与免进 BIOS 直写 · 五档游戏核心调度 · 原生显卡超频温控 · 零驱动 Lite 轻量版
   </p>
   <p>
     <code>v1.6.0</code> ·
@@ -16,7 +16,7 @@
     <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.6.0"><strong>下载 v1.6.0</strong></a> ·
     <a href="#核心能力一览">核心能力</a> ·
     <a href="#pro-与-lite-双版本选择">Pro 与 Lite 怎么选</a> ·
-    <a href="#flexcore-五档核心调度与游戏优化">核心调度选档参考</a> ·
+    <a href="#五档核心调度与游戏优化">核心调度选档参考</a> ·
     <a href="#安全架构与文件校验">安全与 SHA-256 校验</a>
   </p>
 </div>
@@ -60,7 +60,7 @@
 
 ---
 
-### 2. FlexCore 五档核心调度与电竞低延迟优化
+### 2. 五档核心调度与电竞低延迟优化
 
 针对现代异构大核、AMD 双 CCD / 3D V-Cache 以及内核级反作弊网游，打造纯用户态、零游戏注入的精细化调度体系。
 
@@ -73,8 +73,8 @@
 - **内置 PresentMon 帧时间基准**：支持一键暂挂规则录制纯净 Windows 基线，同屏横向对比 Avg FPS、1% Low（P99）、0.1% Low 与呈现模式（独立翻转 vs DWM 合成）。
 
 <div align="center">
-  <img src="assets/scheduler.png" width="96%" alt="FlexCore 五档核心调度与游戏规则引擎" />
-  <p><sub>FlexCore 核心调度：五档调度策略、四维优先级回读确认、交互式核心池拓扑与开机自动守护</sub></p>
+  <img src="assets/scheduler.png" width="96%" alt="Syrgrid 五档核心调度与游戏规则引擎" />
+  <p><sub>核心调度工作台：五档调度策略、四维优先级回读确认、交互式核心池拓扑与开机自动守护</sub></p>
 </div>
 
 ---
@@ -114,7 +114,7 @@ Syrgrid 提供同源构建的双版本，均在同一官方 Release 发布，核
 
 ---
 
-## FlexCore 五档核心调度与游戏优化
+## 五档核心调度与游戏优化
 
 > 以下为按 CPU 拓扑与游戏引擎给出的初始推荐，实际最优档位建议结合 Pro 内置 PresentMon 对比 Windows 默认基线后确认。
 

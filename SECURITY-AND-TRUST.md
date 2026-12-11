@@ -14,7 +14,7 @@
 | Ring-0 内核驱动 | **零内核驱动**：不附带、不安装、不加载 `PawnIO`、`WinRing0` 或任何第三方驱动 | 仅使用开源官方签名的 **PawnIO**（绝不含 WinRing0） |
 | 特权硬件子进程 | **无**（物理不构建、不打包 `worker\CoreForge.HardwareWorker.exe`） | 独立可随时启停的 `worker\CoreForge.HardwareWorker.exe` |
 | 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 显卡超频 / 电压 / 频率 / 内存时序写入能力；`gpu.oc.*` 全系 RPC 在服务端硬拦截） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR + 系统签名 NVIDIA `nvapi64.dll` / `nvml.dll` 原生显卡超频与温控（零 `RTCore64.sys`） |
-| 游戏调度与系统优化 | 仅调用公开 Win32 用户态调度 API（不注入 DLL、不 Hook、不读游戏内存）；需系统级权限的优化项按需提示 | 完整 FlexCore 调度、系统内核调优与硬件底层超频 |
+| 游戏调度与系统优化 | 仅调用公开 Win32 用户态调度 API（不注入 DLL、不 Hook、不读游戏内存）；需系统级权限的优化项按需提示 | 完整五档核心调度、系统内核调优与硬件底层超频 |
 | 数据目录 / 自启 / 更新隔离 | `%LOCALAPPDATA%\SyrgridLite`；`\SyrgridLite\Autostart`（`LeastPrivilege`）；仅接收 `SyrgridLite-*` 更新包并硬拦截 Pro 包 | `%LOCALAPPDATA%\CoreForgeStudio`；`\CoreForgeStudio\Autostart`（`HighestAvailable`）；仅接收 Pro 更新包并排除 Lite 包 |
 
 > 两个版本可共存于同一台 Windows 电脑，配置目录、单实例互斥量、计划任务与在线更新通道均完全隔离，不会互相覆盖或误升。
@@ -63,7 +63,7 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
    - 所有写入前均强制生成 `"gpu-oc"` 时间戳预写快照；开启开机自动应用时由 `StartupGpuGuard` 施加 **45 秒观察窗 TDR（掉驱动/崩溃）熔断**（45 秒内若异常重启则下次启动自动跳过写入）；风扇自定义曲线强制执行 `>=85°C` 安全升温护栏，并在程序退出或重置时自动将风扇控制权交还显卡 VBIOS。
    - Syrgrid Lite 在编译期与服务端白名单双重隔离，不会加载或触发 `gpu.oc.*` 任何接口与 `StartupGpuGuard`。
 4. **Windows 注册表与系统配置**：
-   - **游戏调度（FlexCore）**：**不注入 DLL、不 Hook DirectX/Vulkan、不读写游戏进程内存**；仅调用公开 Win32/NT 调度接口（`SetProcessDefaultCpuSets`、`SetThreadIdealProcessorEx`、`SetPriorityClass` 等）及可选的 `HKLM\...\Image File Execution Options\<Game>\PerfOptions`（停用或卸载时自动按备份精准还原）。
+   - **游戏核心调度**：**不注入 DLL、不 Hook DirectX/Vulkan、不读写游戏进程内存**；仅调用公开 Win32/NT 调度接口（`SetProcessDefaultCpuSets`、`SetThreadIdealProcessorEx`、`SetPriorityClass` 等）及可选的 `HKLM\...\Image File Execution Options\<Game>\PerfOptions`（停用或卸载时自动按备份精准还原）。
    - **系统内核调优**：所有写入均强制先生成 DryRun 差异预览并在 `%LOCALAPPDATA%\CoreForgeStudio\snapshots\` 保存时间戳 JSON 预写快照，支持一键回滚。
    - **计划任务**：仅在用户开启“开机自启”或执行跨重启自动超频时，在 `\CoreForgeStudio\` 目录下注册任务；卸载时完整清理。
 5. **系统重装与驱动连续性工作台（仅 Syrgrid Pro）**：
