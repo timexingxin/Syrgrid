@@ -1,150 +1,189 @@
 <div align="center">
   <img src="assets/logo.png" width="116" alt="Syrgrid Logo" />
   <h1>Syrgrid</h1>
-  <p><strong>把繁琐的装机、超频与调优，做成一套可验证的桌面性能工作台</strong></p>
   <p>
-    一键重装精简电竞系统 · 满压自动超频与免进 BIOS 直写 · 五档游戏核心调度 · 原生显卡超频温控 · 零驱动 Lite 轻量版
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/lang-zh-active-dark.svg"><img src="assets/lang-zh-active-light.svg" height="28" alt="简体中文 · 当前"></picture>&nbsp;&nbsp;<a href="./README.en.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/lang-en-switch-dark.svg"><img src="assets/lang-en-switch-light.svg" height="28" alt="Read in English"></picture></a>
+  </p>
+  <p><strong>Windows 游戏核心调度与全链路硬件深度调试桌面工作台</strong></p>
+  <p>
+    <strong>Lite 零驱动版</strong>：纯粹的一键低延迟调试优化 + 《三角洲行动》专属优化 + 核心分配与游戏调度直接稳帧<br />
+    <strong>Pro 完整工作台</strong>：五档核心调度 2.0 · 《三角洲行动》/《永劫无间》双专属游戏专调与 DLSS 4.5 · 满压自动超频与免进 BIOS 直写 · 原生显卡超频温控 · 一键重装系统
   </p>
   <p>
-    <code>v1.6.0</code> ·
+    <code>v1.7.0</code> ·
     <code>Windows 10 / 11 x64</code> ·
+    <code>内置中/英双语界面</code> ·
     <code>AMD &amp; Intel · 台式机 / 笔记本</code> ·
     <code>零 WinRing0 · 零 RTCore64</code> ·
-    <code>Pro (PawnIO) / Lite (零驱动)</code>
+    <code>Lite (物理零驱动) / Pro (签名 PawnIO)</code>
   </p>
   <p>
-    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.6.0"><strong>下载 v1.6.0</strong></a> ·
-    <a href="#核心能力一览">核心能力</a> ·
-    <a href="#pro-与-lite-双版本选择">Pro 与 Lite 怎么选</a> ·
-    <a href="#五档核心调度与游戏优化">核心调度选档参考</a> ·
-    <a href="#安全架构与文件校验">安全与 SHA-256 校验</a>
+    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.0"><strong>下载 v1.7.0</strong></a> ·
+    <a href="#pro-与-lite-双版本定位10-秒选对版本">Pro 与 Lite 怎么选</a> ·
+    <a href="#核心分配与五档游戏调度">核心分配与五档游戏调度</a> ·
+    <a href="#全方位硬件深度调试">全方位硬件深度调试</a> ·
+    <a href="#兼容矩阵与可独立核验信任体系">兼容矩阵与众测协议</a> ·
+    <a href="#官方下载与离线安全验真">离线安全验真</a>
   </p>
 </div>
 
 <br />
 
 <div align="center">
-  <img src="assets/overview.png" width="96%" alt="Syrgrid Pro 硬件总览与防坑体检" />
-  <p><sub>Syrgrid Pro 硬件总览：整机硬件档案、一键赛博防坑体检、360Hz 刷新率直切与分核实时频率/负压监测</sub></p>
+  <img src="assets/overview.png" width="96%" alt="Syrgrid Pro 硬件总览与诊断体检" />
+  <p><sub>Syrgrid Pro 硬件总览：整机硬件档案、显示器刷新率与 PCIe 链路体检、分核实时有效频率与负压监测</sub></p>
 </div>
 
 ---
 
 ## 为什么做 Syrgrid
 
-调一台真正跟手的 Windows 游戏主机，往往要在五六个工具之间来回折腾：找纯净镜像重装系统、担心重装完没网卡驱动、进 BIOS 一遍遍试负压、用脚本烤机、手动设进程亲和、再找小飞机调显卡。
+把一台 Windows 游戏主机调到真正跟手稳定，过去往往要在五六个工具之间来回折腾：找纯净镜像重装系统、担心重装完断网缺驱动、进主板 BIOS 一遍遍试分核负压、开脚本烤机、手动改进程亲和掩码、再装第三方工具调显卡曲线。
 
-**Syrgrid 把这条链路收进一个原生桌面工作台**，并且坚持三条底线：
+对于只想安稳打网游的大众玩家，许多综合工具又捆绑了老旧内核驱动与繁杂硬件写入口，既增加系统风险，也容易引起内核级反作弊误判。
 
-- **拒绝玄学，用实测说话**：自动超频给满六算法压测与全核瞬态切核；核心调度内置 PresentMon 帧时间采集与 A-B-A 对比，收益看得见。
-- **拒绝黑盒高危驱动**：绝不捆绑高危 `WinRing0` 或 `RTCore64`。Pro 版采用现代白名单驱动 `PawnIO` 与系统原厂 `nvapi64.dll`；Lite 版物理零驱动、免 UAC 直接运行。
-- **每一步都可回退**：改 BIOS、改系统项、改调度前自动拍下原值快照；超频异常重启自动定位故障物理核并安全回调。
+**Syrgrid 用同源构建、物理隔离的双发行版一次性解决这两类需求**，并严守三条工程底线：
 
----
-
-## 核心能力一览
-
-### 1. 满压自动超频 + 免进 BIOS 硬件直写（AMD & Intel）
-
-告别“轻压虚稳、进游戏黑屏”，也告别反复进主板 BIOS 手抄参数的麻烦。
-
-- **满压多维压测引擎**：提供快速 / 标准 / **满压验收**三档严谨度，编排 `y-cruncher` 六大负载向量（`BKT`、`BBP`、`SFTv4`、`N63`、`FFTv4`、`VT3`）叠加 **CoreCycler 风格全核变占空比瞬态切核**，连带捕捉重负载掩盖的低载切核黑屏（WHEA 18/19）与虚频拉伸（Clock Stretching）。
-- **两阶段 `+FMax` 真高频寻优**：请求正向加速频偏（`+100 / +150 / +200 MHz`）且主板开机受 AGESA 钳位时，先以 `CO = 0` 安全写入频偏与可选 PBO 功耗墙至 BIOS，引导重启并在**真实高频下**完成逐核负压寻优，杜绝“低频测通、高频蓝屏”。
-- **一键自动写入主板 BIOS 与重启回读验收**：基于 `AMD_ACPI` 原子事务与单槽隔离降级机制，支持验收通过后自动或一键将分核 CO、FMax、PPT/TDC/EDC 固化进主板固件，并在下次冷启动时自动回读核验是否持久化生效（同时识别华硕 `Ai Tweaker`、微星 `OC`、技嘉 `Tweaker` 等顶层菜单优先级覆盖冲突）。
-- **手动精调与强制覆写**：支持手动逐核调节、实时下发 SMU 并直接写入 BIOS，内置「强制覆写全部参数」模式，解决此前已在 BIOS 写入过参数导致无法修改或无法复位 Auto 的痛点；同步内置 **Intel 引导式自动降压（含 IA CEP 吞吐防塌陷）**、**原生 NVIDIA 显卡超频/V-F 锁频/风扇曲线**与 **DDR5 时序分析调校**。
-
-<div align="center">
-  <img src="assets/cpu-auto-oc.png" width="96%" alt="Syrgrid 满压自动超频与主板 BIOS 直写工作台" />
-  <p><sub>CPU 超频与 BIOS 固化：三档自动分核寻优、自定义 FMax/PBO 联动、主板 BIOS 直写能力体检与实时分核精调</sub></p>
-</div>
+- **拒绝玄学，用实测闭环说话**：核心调度内置 PresentMon 帧时间采集与 A-B-A 首尾双基线对比；自动超频执行六向量满压与全核瞬态切核验收，收益与稳定性均可复核。
+- **拒绝高危黑盒驱动**：全系彻底不含存在已知提权漏洞的 `WinRing0` 与第三方显卡驱动 `RTCore64.sys`。Lite 版物理零内核驱动、免 UAC 直接运行；Pro 版仅按需调用开源签名驱动 `PawnIO` 与系统已签名的 `nvapi64.dll` / `nvml.dll`。
+- **每一步都有原值快照与熔断回退**：修改系统配置、核心调度、显卡参数或写入主板 BIOS 前均自动落盘时间戳快照；CPU 与显卡开机配置均配备 45 秒崩溃 / 掉驱动（TDR）自动熔断保护。
 
 ---
 
-### 2. 五档核心调度与电竞低延迟优化
+## Pro 与 Lite 双版本定位（10 秒选对版本）
 
-针对现代异构大核、AMD 双 CCD / 3D V-Cache 以及内核级反作弊网游，打造纯用户态、零游戏注入的精细化调度体系。
+Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**全系桌面客户端（Pro &amp; Lite）原生内置简体中文 / English 双语界面实时切换**。两个版本拥有各自独立的数据目录与更新通道，可在同一台电脑共存；**在 Lite 中配置好的游戏调度规则，日后升级至 Pro 时可一键无缝导入**。
 
-- **五档架构按需匹配**：
-  - **穹顶 · 全域追焦（V9 2.0）**：热距双金核 + 三轨 RHI 渲染自适应 + 加载噪声下沉 + 零全局 Boost 锁死，兼顾高平均帧与稳健 1% / 0.1% Low。
-  - **双擎 · 异核并驱**：热距双金核 + 主副互换护盾 + 全宽工作池，适合多核 3A 与重团战网游。
-  - **柔光 2.0（反作弊友好）**：单 CCD 零拆核 + Core 0 非对称后台围栏 + ACE/Vanguard 零侵入软引导，专为《三角洲行动》《无畏契约》等强反作弊网游设计。
-  - **凝锋 / 磐阵**：面向 4–6 核单核网游或极致纯物理真核去超线程对照。
-- **免重启动态热隔离 + 永劫无间一键竞技优化**：游戏启动瞬间自动隔离无关后台进程并拉起高优调度，退出立即无痕复原；集成 0.500ms 高精度时钟、键盘最短重复延迟、`boot.config` 线程精准匹配、游戏资产只读预热、待机内存护航与画面直通自愈。
-- **内置 PresentMon 帧时间基准**：支持一键暂挂规则录制纯净 Windows 基线，同屏横向对比 Avg FPS、1% Low（P99）、0.1% Low 与呈现模式（独立翻转 vs DWM 合成）。
+### Syrgrid Lite — 纯粹的一键调试优化 + 核心分配/核心调度直接优化游戏（零内核驱动大众首选）
 
-<div align="center">
-  <img src="assets/scheduler.png" width="96%" alt="Syrgrid 五档核心调度与游戏规则引擎" />
-  <p><sub>核心调度工作台：五档调度策略、四维优先级回读确认、交互式核心池拓扑与开机自动守护</sub></p>
-</div>
+不碰 BIOS、不调电压、**物理零内核驱动**（编译期与打包期双重剥离硬件子进程与一切 `.sys` / `.bin` 驱动模块），标准用户权限免 UAC 双击即开，专注把网游与日常游戏最核心的两件事做到位：
 
----
+1. **纯粹的一键低延迟调试优化**：集成 `0.500ms` 系统时钟唤醒粒度保持、两段式零驱逐待机内存净空（仅回收低优先级 Standby 页，绝不调用 `EmptyWorkingSet` 驱逐游戏热内存）、游戏资产只读预热（PreCache）以及键鼠输入与画面直通配置；所有项目执行前自动生成原值快照，随时可一键回退。
+2. **核心分配与核心调度直接优化游戏**：自动扫描本机 Steam / Epic / Riot / WeGame 已装游戏；游戏启动瞬间自动将后台杂务隔离出主力大核，按当前 CPU 拓扑直接分配核心并拉起 CPU / GPU / I/O / 内存四维优先级守护，退出游戏即刻无痕还原。全程纯用户态零注入、不读写游戏进程内存，天然适配《三角洲行动》ACE、《无畏契约》Vanguard 等强反作弊环境。
 
-### 3. 一键重装精简电竞系统与驱动连续性工作台
+### Syrgrid Pro — 全方位硬件、BIOS、显卡、内存与系统深度调试工作台（硬核极客 / 发烧友完整版）
 
-重装一次干净的电竞系统，不再需要自己找 U 盘刻录、满世界搜镜像，也不用担心装完进桌面断网找不到驱动。
+完整包含 Lite 的一键优化与自动扫游守护体验，并开放从主板固件到操作系统内核的全链路深度调试能力：
 
-- **内置 10 款精选系统下载库**：涵盖千恋 QLWH 23H2 / 26H2、DunOS Win11 / Win10 纯净版、ApexOS Win10 极致性能版、XOS 11 及微软官方专业版，预置 `SHA-256` 校验，也支持直接导入本地 `.iso` / `.wim` / `.esd` 镜像分卷。
-- **离线 WinPE + 关键驱动自动续传**：重装前自动扫描并备份本机网卡、Wi-Fi、NVMe 存储与芯片组驱动，重装进新系统后无缝继承网络与存储环境，告别“装完系统上不了网”。
-- **多层防误操安全护栏**：自动识别并拦截 USB 移动盘防止误格式化；强制将系统镜像与驱动缓存隔离在非目标安全分区；支持无人值守预置一键配置与无损撤销回滚。
-
-<div align="center">
-  <img src="assets/os-reinstall.png" width="96%" alt="Syrgrid 一键重装精简电竞系统工作台" />
-  <p><sub>系统重装与驱动连续性：直接选盘与安全缓存隔离、防误格 U 盘护栏、10 款精简/原版系统库与离线驱动续传</sub></p>
-</div>
-
----
-
-## Pro 与 Lite 双版本选择
-
-Syrgrid 提供同源构建的双版本，均在同一官方 Release 发布，核心调度与游戏优化体验保持一致，按你的使用深度按需选择：
+1. **完整五档核心调度 2.0 + PresentMon A-B-A 帧时间实测对比**：在柔光 2.0 / 凝锋 / 双擎基础上，解锁 **穹顶 2.0（三轨 RHI 渲染独占与加载噪声下沉）** 与 **磐阵 2.0（免进 BIOS 单游戏纯物理真核 `SMT0` 稳 Low 堡垒）**，支持交互式核心池拓扑编排与双口径 `1% Low` / `0.1% Low` 实测对照。
+2. **AMD & Intel 满压六向量自动超频 + 免进 BIOS 硬件直写**：编排 `y-cruncher` 六大负载向量叠加全核变占空比瞬态切核压测，支持两阶段 `+FMax` 真高频分核寻优、基于 `AMD_ACPI` 原子事务的主板 BIOS 固件固化与下次冷启动自动回读核验，同步涵盖 Intel 引导式自动降压（含 IA CEP 吞吐防塌陷与 13 个白名单 MSR）。
+3. **原生 NVIDIA 显卡超频、V-F 甜点降压锁频与自定义风扇温控**：直接调用系统签名的 `nvapi64.dll` + `nvml.dll`（零 `RTCore64`），支持 RTX 20–50 系核心/显存频偏、`100%` 锁上限卡向下限功、三模风扇曲线（`>= 85°C` 强制满转保护，退出自动交还 VBIOS）与 45 秒掉驱动开机熔断。
+4. **DDR5 / 板载 LPDDR5X 时序分析与带宽延迟基准**：支持桌面 DDR5 SPD / UMC SMN 时序解码、数学约束校验、三阶梯参数单与 HTML 救砖卡；移动与板载焊死 LPDDR5X 自动运行零风险只读 `NativeMemBench` 测量各级缓存延迟与多线程带宽。
+5. **Windows 底层内核 / 中断 / DWM / 电源精细调试矩阵**：覆盖调度量子、BCD 时钟、消息信号中断（MSI）、网络协议栈与电源隐藏策略，全量支持 DryRun 差异预览与快照回滚。
+6. **内置 10 款精简/原版系统库 + 离线 WinPE 一键重装与驱动连续性续传**：重装前自动导出本机有线网卡、Wi-Fi、NVMe 与芯片组驱动，进新桌面不断网；强制非目标盘缓存物理隔离与防误格 U 盘护栏。
 
 <div align="center">
   <img src="assets/lite-home.png" width="92%" alt="Syrgrid Lite 零内核驱动轻量版首页" />
-  <p><sub>Syrgrid Lite 轻量版：零内核驱动、免 UAC 启动、开玩前 4 项快速自检与极简游戏守护界面</sub></p>
+  <p><sub>Syrgrid Lite 零内核驱动版：免 UAC 启动、开玩前 4 项快速自检、一键低延迟调试与自动扫游核心调度守护</sub></p>
 </div>
 
-| 能力维度 | **Syrgrid Lite（零驱动轻量版）** | **Syrgrid Pro（完整旗舰工作台）** |
+| 对比维度 | **Syrgrid Lite（零内核驱动大众首选）** | **Syrgrid Pro（全方位深度调试完整版）** |
 | :--- | :--- | :--- |
-| **适合人群** | 只想稳帧优化、注重反作弊纯净度的网游玩家 | 需要装机、超频、深度调校与实测对比的硬核玩家 |
-| **内核驱动与权限** | **物理零内核驱动**，标准用户免 UAC 直接运行 | 现代安全驱动 `PawnIO` + 原厂 `nvapi64.dll`（零 WinRing0） |
-| **游戏核心调度** | Steam / Epic / Riot / WeGame 自动扫游 + 核心调度守护 + 免重启热隔离 | 完整五档调度（柔光 2.0 / 凝锋 / 双擎 / 穹顶 2.0 / 磐阵）+ 交互核心池 + PresentMon 实测 |
-| **竞技低延迟优化** | 永劫/竞技一键优化、0.5ms 时钟、内存待机清理、资产预热、原值快照回滚 | 全部 Lite 优化项 + 底层系统调试精细矩阵 |
-| **CPU / GPU / 内存超频** | 物理剥离（极简零打扰） | **满压自动超频 + 免进 BIOS 写入**、手动分核调校、原生 NVIDIA 显卡超频、DDR5 调优 |
-| **一键重装电竞系统** | 物理剥离 | **10 款精简/原版系统库 + 离线 WinPE + 驱动连续性续传** |
+| **核心定位** | 纯粹的一键低延迟调试 + 核心分配直接优化游戏 | 全方位硬件、BIOS、显卡、内存、内核与重装工作台 |
+| **驱动与启动权限** | **物理零内核驱动**（零 `.sys` / 零硬件子进程），标准用户免 UAC 即开 | 开源签名驱动 `PawnIO`（顶栏可随时停用释放句柄）+ 系统签名 `nvapi64` / `nvml` |
+| **核心分配与游戏调度** | 自动扫游 + 三档用户态调度（柔光 2.0 / 凝锋 / 双擎）+ 免重启热隔离 | 完整五档核心调度 2.0（含穹顶 2.0 &amp; 磐阵 2.0）+ 交互核心池 + PresentMon A-B-A 实测 |
+| **系统与内存低延迟优化** | 一键安全竞技优化、《三角洲行动》专属一键优化与 DLSS 4.5 模型选择、`0.500ms` 时钟、两段式待机内存净空、只读资产预热、快照回退 | 全部 Lite 优化项 + 统一「游戏专调」双专页（《三角洲行动》ACE 安全全套 + 《永劫无间》`boot.config` 31 项工作台）+ 底层内核 / 中断 / DWM / 电源矩阵 |
+| **CPU / BIOS / 显卡 / 内存调校** | 物理剥离（服务端默认拒绝全部硬件写接口，极简零打扰） | **满压自动超频 + 免进 BIOS 固件直写**、原生 NVIDIA 显卡超频温控、DDR5 阶梯与 `NativeMemBench` |
+| **一键重装系统与驱动续传** | 物理剥离 | **内置 10 款精简/原版系统库 + 离线 WinPE + 网卡/NVMe/Wi-Fi 驱动自动续传** |
+| **配置共存与双语体验** | 独立 `%LOCALAPPDATA%\SyrgridLite` 目录 · 原生中/英双语界面 | 独立 `%LOCALAPPDATA%\CoreForgeStudio` 目录 · 原生中/英双语界面 · **支持一键导入本机 Lite 游戏规则** |
 
 ---
 
-## 五档核心调度与游戏优化
+## 核心分配与五档游戏调度
 
-> 以下为按 CPU 拓扑与游戏引擎给出的初始推荐，实际最优档位建议结合 Pro 内置 PresentMon 对比 Windows 默认基线后确认。
+针对 AMD 单/双 CCD 3D V-Cache、移动异构 Zen 5 + Zen 5c、Intel 12–14 代 P+E 与 Core Ultra（含无超线程 Arrow Lake 及 `4P + 4 LP-E` Lunar Lake）构建纯用户态、零游戏注入的核心分配体系。仅调用公开 Windows `CpuSets` 与四维优先级接口，不注入 DLL、不 Hook 渲染管线、不读写游戏内存。
 
-| 硬件平台 / 典型游戏 | 初始推荐 | 备选对照 | 关键说明 |
+- **柔光 2.0（反作弊网游首选 · Lite & Pro）**：零首核硬剥离、零狭窄进程亲和钳制，下发四维优先级、剥离后台 EcoQoS 并在双 CCD X3D 上通过软 `CpuSets` 收敛至 3D V-Cache CCD0，专为《三角洲行动》ACE、《无畏契约》Vanguard 等强反作弊环境设计。
+- **凝锋（单主核追焦 · Lite & Pro）**：主模拟/渲染线程锁定高体质物理金核，次席渲染走真核软走廊，适合主线程受限的经典竞技网游。
+- **双擎（异核热距并驱 · Lite & Pro）**：按物理热距同时锁定主/副双金核并施加防互换迟滞护盾，保留全宽工作池应对重团战网游与多核 3A。
+- **穹顶 2.0（三轨独占全域追焦 · Pro）**：热距双金核 + 三轨 RHI 渲染自适应走廊 + 流式加载/着色器编译噪声末位下沉 + 零全局 Boost 锁死，兼顾高平均帧与稳健尾帧。
+- **磐阵 2.0（纯物理真核稳 Low 堡垒 · Pro）**：在 `>= 6` 高性能物理核平台上免进 BIOS 为单款游戏构建纯物理真核（`SMT0`）执行域，消除同核超线程兄弟争抢与小核抖动，退出游戏立即恢复系统全线程。
+
+<div align="center">
+  <img src="assets/scheduler.png" width="96%" alt="Syrgrid 五档核心调度与游戏规则引擎" />
+  <p><sub>Syrgrid 核心调度工作台：五档调度策略、四维优先级回读确认、交互式核心池拓扑与开机自动守护</sub></p>
+</div>
+
+> 以下为按处理器拓扑与典型游戏给出的初始选档参考；实际表现受散热与游戏补丁影响，建议结合 Pro 内置 PresentMon A-B-A 工作台与 Windows 默认基线（`off`）实测确认。
+
+| 硬件平台 / 典型游戏 | 初始推荐 | 备选对照 | 关键调度机制与注意事项 |
 | :--- | :--- | :--- | :--- |
-| **AMD 单 CCD X3D**（`9800X3D` / `7800X3D`） | **穹顶 2.0** | 竞技 FPS 对比 **磐阵**；3A 对比 **双擎** | Core 0 承接后台；反作弊网游建议清空静态 `ReservedCpuSets` |
-| **AMD 双 CCD X3D**（`9950X3D` / `9955HX3D`） | **穹顶 2.0** / **磐阵** | 《三角洲行动》选 **柔光 2.0** / **双擎** | 自动收敛至 3D V-Cache CCD，CCD1 承接后台 |
-| **AMD 异构移动 APU / 6 核平台** | **双擎** / **凝锋** | 温和直通选 **柔光 2.0** | 避免强绑首核，保留宽工作池应对移动功耗墙 |
-| **Intel 13/14 代 &amp; Core Ultra** | **穹顶 2.0** / **磐阵** | 重多核 3A 选 **双擎** | E 核自动承接后台（浏览器豁免），Ultra 100H 自动避开 LP-E 拥堵 |
-| **《永劫无间》** | **双擎** / **穹顶 2.0** | 8 核+ 对比 **磐阵** | 联动 `boot.config` 线程匹配、只读资产预热与 0.500ms 时钟 |
-| **《三角洲行动》《无畏契约》等强反作弊网游** | **柔光 2.0** | **双擎**（纯软调度） | 纯用户态 `CpuSets`，不注入 DLL、不读游戏内存、不强绑进程 |
+| **AMD 单 CCD X3D**（`9800X3D` / `7800X3D` / `5800X3D`） | **穹顶 2.0**（Lite 选 **双擎**） | 竞技 FPS 对比 **磐阵 2.0** | 物理 Core 0 承接 DPC/后台杂务；强反作弊网游切 **柔光 2.0** 并保持 `ReservedCpuSets` 为空 |
+| **AMD 双 CCD X3D**（`9950X3D` / `7950X3D` / `9955HX3D`） | **穹顶 2.0** / **磐阵 2.0** | 反作弊网游选 **柔光 2.0**；Lite 选 **双擎** | 自动锁定大缓存 3D V-Cache CCD，后台压至副 CCD 物理隔离或省电休眠 |
+| **AMD 异构移动 APU / 6 核平台**（`HX 370` / `9600X`） | **双擎** / **凝锋** | 强反作弊网游选 **柔光 2.0** | 识别高 IPC `Zen 5c` 仅剥离末位 1–2 核跑后台，首线程锚定高频 `Zen 5` 防少核饥饿 |
+| **Intel 12–14 代 &amp; Core Ultra**（`14900K` / `285K` / `258V`） | **穹顶 2.0** / **磐阵 2.0** | Lite 或多核 3A 选 **双擎** | 游戏独占 P 核、E 核隔离后台；Core Ultra 100H 避开无 L3 `LP-E`，Lunar Lake 自动扩充 6 线程防饥饿池 |
+| **《永劫无间》** | **磐阵 2.0** / **穹顶 2.0** | 笔记本 / Lite 选 **双擎** | Pro 联动备份型 `boot.config` 线程数匹配、只读资产预热、两段式待机内存护航与 `0.500ms` 时钟 |
+| **《三角洲行动》《无畏契约》等强反作弊网游** | **柔光 2.0** | **双擎**（保持 `HardBind=OFF`） | 纯用户态软 `CpuSets`，强制关闭硬亲和掩码与内核保留核，Lite 版可实现 100% 零内核驱动足迹 |
 
 ---
 
-## 安全架构与文件校验
+## 全方位硬件深度调试
 
-- 完整驱动边界、权限清单、网络外联白名单与可审计说明详见 [SECURITY-AND-TRUST.md](SECURITY-AND-TRUST.md)。
-- 全部历史与最新发行包、统一校验清单 `SHA256SUMS.txt` 均发布于 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases)。
+面向硬核极客与超频玩家，Syrgrid Pro 将 CPU、主板固件、显卡与内存的验证闭环整合在同一工作台内：
 
-| 发行资产 | 文件名 | 大小 | 下载直链（v1.6.0） | SHA-256 校验值 |
+- **满压六向量自动超频（AMD & Intel）**：提供快速 / 标准 / **满压验收**三档严谨度，编排 `y-cruncher` 六大向量（`BKT`、`BBP`、`SFTv4`、`N63`、`FFTv4`、`VT3`）叠加 **CoreCycler 风格全核变占空比瞬态切核**，捕捉重负载掩盖的低载切核黑屏（WHEA 18/19）与虚频拉伸（Clock Stretching）；支持两阶段 `+FMax` 真高频分核寻优，异常重启自动定位故障物理核并安全回调。
+- **免进 BIOS 固件直写与冷启回读验收**：基于 `AMD_ACPI` 原子事务与单槽降级隔离，支持将验收通过的分核 CO、FMax、PPT/TDC/EDC 一键固化进主板固件，并在下次冷启动时自动回读核验是否持久化生效（自动识别华硕 `Ai Tweaker`、微星 `OC`、技嘉 `Tweaker` 等顶层菜单覆盖冲突），内置手动逐核实时精调与「强制覆写全部参数」复位模式；Intel 平台支持白名单 MSR 功耗墙/温度墙与引导式降压（含 IA CEP 吞吐防塌陷校验）。
+- **原生 NVIDIA 显卡超频温控与 DDR5 内存基准**：直连系统签名 `nvapi64.dll` + `nvml.dll`（零 `RTCore64`），支持核心/显存频偏（含 GDDR6X/GDDR7 `+1500 MHz` ECC 重传掉帧告警）、V-F 甜点降压锁频、`100%` 锁上限卡向下限功、三模风扇曲线（`>= 85°C` 强制 `100%` 满转）与 45 秒 `StartupGpuGuard` 开机 TDR 熔断；配套桌面 DDR5 SPD/SMN 时序阶梯、HTML 救砖卡与全平台只读 `NativeMemBench` 缓存/内存带宽延迟基准。
+
+<div align="center">
+  <img src="assets/cpu-auto-oc.png" width="96%" alt="Syrgrid Pro 满压自动超频与主板 BIOS 直写工作台" />
+  <p><sub>CPU 超频与主板 BIOS 固化：三档自动分核寻优、两阶段 FMax/PBO 联动、BIOS 直写能力体检与实时分核精调</sub></p>
+</div>
+
+---
+
+## 一键重装精简电竞系统与驱动连续性工作台
+
+重装干净系统不再需要找 U 盘刻录、到处搜镜像，也不用担心装完进桌面没有网卡驱动断网失联（仅 Syrgrid Pro 提供）：
+
+- **内置 10 款精简 / 原版系统下载库**：涵盖千恋 QLWH 23H2 / 26H2、DunOS Win11 / Win10 纯净版、ApexOS Win10 性能版、XOS 11 及微软官方专业版，内置 `SHA-256` 流式校验与断点续传，同时支持直接导入本地 `.iso` / `.wim` / `.esd` 镜像分卷。
+- **离线 WinPE + 关键驱动自动续传**：重装前自动扫描并导出本机有线网卡、Wi-Fi、NVMe 存储与芯片组驱动，进入新系统后无缝继承网络与存储驱动环境。
+- **物理分区隔离与无损回滚护栏**：自动识别并硬拦截外置 USB 移动磁盘防止误格式化；强制将系统镜像与驱动缓存存放在非目标安全分区；第一阶段预置前自动备份原始配置，支持一键无损撤销回滚。
+
+<div align="center">
+  <img src="assets/os-reinstall.png" width="96%" alt="Syrgrid Pro 一键重装精简电竞系统工作台" />
+  <p><sub>系统重装与驱动连续性：非目标盘安全缓存隔离、防误格 U 盘护栏、10 款精简/原版系统库与离线驱动续传</sub></p>
+</div>
+
+---
+
+## 游戏专调（《三角洲行动》&amp;《永劫无间》）与可独立核验信任体系
+
+`v1.7.0` 全系上线 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），新增独立 **「游戏专调」双游戏专属工作台**，并持续加固社区预设与更新供应链安全闭环（全库受 `1,346` 项 Release 自动化契约与安全回归用例门禁保护）：
+
+- **《三角洲行动》ACE 安全版一键优化 &amp; DLSS 4.5 模型选择（Pro &amp; Lite）**：提供 ACE 安全版系统低延迟预设（`0.500ms` 时钟、窗口化直通、键鼠最短延迟、网卡 TCP 低延迟，严格排除高危系统项）、自动联动纯用户态「柔光 2.0」核心调度与动态热隔离、静态 `ReservedCpuSets` 冲突一键清零；默认基于最新官方 NVIDIA WHQL 驱动（`591.44+` / `617.47+`）通过官方 NVAPI DRS（`0x10E41DF3`）直写 5 档 **DLSS 4 / 4.5 模型预设**（`Latest 0x00FFFFFF` / `Preset M 0x0D` / `Preset K 0x0B` / `Preset L 0x0C` / `Default`），绝不篡改游戏 `.ini` 或替换 `.dll`，配套 16 项可勾选/可复制竞技画面核对清单。
+- **《永劫无间》专属调试台（Pro）**：整合一键永劫全套低延迟优化、键盘最短重复延迟、永劫专属 NVIDIA 3D/DLSS 模型选择、完整 `boot.config` 31 项参数回读核验与核数对齐工作台，以及 5 项游戏内同步设置清单。
+- **社区预设零信任沙箱与零 PII 脱敏导出**：客户端内置 `SYRGC1`（NIST P-256 `ES256`）签名预设沙箱体检，强制执行 `256 KB` / `16` 层解析上限，硬阻断越界危险电压（如 `VSOC > 1300mV`）、高温低转风扇陷阱、`AutoApplyOnStartup=true` 开机自启注入、任意脚本/注册表/路径穿越以及向 Lite 走私硬件超频字段，全程零硬件写入；本机导出分享预设时自动剥离 Windows 用户名路径、邮箱、IP/MAC、Wi-Fi 凭据与授权令牌。
+- **多平台兼容矩阵分级与 A-B-A 众测防篡改封签**：自动识别本机 CPU / GPU / 内存标准兼容槽位并诚实标注非 NVIDIA 显卡或焊死 LPDDR5X 的只读降级边界；PresentMon 工作台支持对满足 `A1(off) -> B(调优) -> A2(off)` 且首尾双基线漂移 `<= 5.0%` 的实测会话签发 `ProofSealSha256` 防篡改封签与中英双语零隐私回执卡。
+- **更新与镜像下载供应链加固**：应用内更新引入 `SYRGM1` 离线签名清单验签与防降级门禁、全通道强制 64 位 `SHA-256` 校验、绿色便携 `.zip` 解压后可执行文件 Authenticode 签名连续性核验，以及自定义镜像 URL 的 DNS 私网/回环反 SSRF 拦截。
+- **公开技术规范与离线验真工具**：
+  - [多平台硬件与反作弊兼容矩阵](./docs/HARDWARE-COMPATIBILITY-MATRIX.md)
+  - [PresentMon A-B-A 基准 SOP 与 Beta 众测协议](./docs/BENCHMARK-AND-BETA-PROTOCOL.md)
+  - [公开安全验证证据、签名手册与商业 IP 边界](./docs/PUBLIC-VERIFICATION-AND-IP-BOUNDARY.md)
+  - [安全架构、驱动清单与权限边界说明](./SECURITY-AND-TRUST.md)
+  - [独立离线安全与基准封签核验脚本 (`tools/Verify-SyrgridTrust.ps1`)](./tools/Verify-SyrgridTrust.ps1)
+
+---
+
+## 官方下载与离线安全验真
+
+全部正式发行包与统一校验清单 `SHA256SUMS.txt` 均发布于 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.0)：
+
+| 发行资产 | 文件名 | 大小 | 下载直链（v1.7.0） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（推荐）** | `Syrgrid-Setup-win-x64.exe` | `185.07 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.6.0/Syrgrid-Setup-win-x64.exe) | `85672f3afe908de28df3519ff1dacd099c883e1d9fbf1b1ac62c25fc41af749e` |
-| **Pro 绿色免安装版** | `Syrgrid-Portable-win-x64.zip` | `112.41 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.6.0/Syrgrid-Portable-win-x64.zip) | `33dba7edc532e843e1a854a73728d8f440e808293432a445b50e002dc26b9ea5` |
-| **Lite 零内核驱动轻量版** | `SyrgridLite-Portable-win-x64.zip` | `74.79 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.6.0/SyrgridLite-Portable-win-x64.zip) | `4a3a4acf63cc19194ea06ca9b23925c4a35b34f708619c67243db83e512da216` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.48 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.0/Syrgrid-Setup-win-x64.exe) | `3383d0c4c787d77b1a9a9ca09fe5077ef579e2eaa0ac69bd05fad28f3f653e0b` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `112.80 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.0/Syrgrid-Portable-win-x64.zip) | `dccbd3b04e678a500f908d132d485c13e790b8b29f4c2e2b0da25db8a3898435` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `75.04 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.0/SyrgridLite-Portable-win-x64.zip) | `cabb5afe0ba11660bec45d12de9fb4a3f3e760c4918643a84b28e5e7f61fe884` |
 
-下载后可用 PowerShell 独立校验完整性并确认零高危驱动：
+下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 
 ```powershell
+# 1. 使用公开只读脚本一键核对 SHA256SUMS、Lite 零驱动归档条目与本机高危驱动缺席状态
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
+
+# 2. 或直接使用系统内置命令核对文件哈希与高危驱动服务
 Get-FileHash -Algorithm SHA256 .\Syrgrid-Setup-win-x64.exe, .\Syrgrid-Portable-win-x64.zip, .\SyrgridLite-Portable-win-x64.zip -ErrorAction SilentlyContinue
 Get-Service -Name "WinRing0_1_2_0", "RTCore64" -ErrorAction SilentlyContinue
 ```
 
-> **免责与硬件提示**：CPU 负压/提频、显卡超频与 DDR5 时序调校受个体体质、主板供电与散热条件影响；写入主板固件或重装系统前请先确认数据备份及 `Clear CMOS` 恢复方式。
+> **工程边界与硬件免责提示**：`0.500ms` 系统时钟粒度调整的是 Windows 内核周期时钟与线程唤醒粒度，不等同于端到端外设输入延迟；CPU 负压/提频、显卡超频与 DDR5 时序调校受个体硅片体质、主板供电与散热条件影响，写入主板固件或重装系统前请确认重要数据已备份并知晓主板 `Clear CMOS` 恢复方式。

@@ -1,3 +1,5 @@
+<p><kbd><a href="./README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./SECURITY-AND-TRUST.en.md">English</a></p>
+
 # Syrgrid 安全架构、权限边界与可核验信任说明
 
 本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名状态。

@@ -1,0 +1,121 @@
+<p><kbd><a href="./README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./SECURITY-AND-TRUST.md">简体中文</a> · <strong>English</strong></p>
+
+# Syrgrid Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
+
+This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, and current Authenticode signing posture.
+
+---
+
+## 1. Dual-Edition Security Boundary Comparison: Syrgrid Lite (Zero Kernel Driver) vs. Syrgrid Pro (Signed PawnIO)
+
+To serve mainstream competitive players who demand **zero kernel drivers, zero startup elevation, and maximum anticheat compatibility** while giving hardware enthusiasts full low-level silicon and OS control, Syrgrid ships **two physically isolated standalone editions** (both natively supporting built-in Simplified Chinese / English UI switching):
+
+| Security Dimension | Syrgrid Lite (Zero-Driver Mainstream Edition) | Syrgrid Pro (Full Hardware Enthusiast Edition) |
+|---|---|---|
+| Host Binary &amp; UAC Manifest | `SyrgridLite.exe`, `asInvoker` (launches directly under standard user privileges with zero startup UAC prompt) | `CoreForge.Host.exe`, `requireAdministrator` |
+| Ring-0 Kernel Drivers | **Zero kernel drivers**: never bundles, installs, or loads `PawnIO`, `WinRing0`, or any third-party `.sys` driver | Uses only the open-source, officially signed **PawnIO** driver on demand (strictly zero `WinRing0`) |
+| Privileged Hardware Subprocess | **None** (`worker\CoreForge.HardwareWorker.exe` is physically excluded at compile and package time) | Dedicated `worker\CoreForge.HardwareWorker.exe` subprocess that can be toggled off from the top bar at any time |
+| Low-Level Hardware Write Surface | **None** (zero SMU / MSR / SMN / BIOS / GPU OC / voltage / clock / DRAM timing write capability; all `gpu.oc.*` and hardware-write RPCs are hard-blocked server-side) | AMD RSMU / atomic `AMD_ACPI` transactions + 13 allowlisted Intel MSRs + OS-signed NVIDIA `nvapi64.dll` / `nvml.dll` native GPU OC &amp; thermal control (zero `RTCore64.sys`) |
+| Game Scheduling &amp; System Tuning | Calls documented Win32 user-mode scheduling APIs only (zero DLL injection, zero hooking, zero game memory reads); OS-level tweaks prompt on demand | Full 5-tier Core Scheduler 2.0, granular Windows kernel tuning matrix, and low-level silicon tuning |
+| Data / Autostart / Update Isolation | `%LOCALAPPDATA%\SyrgridLite`; `\SyrgridLite\Autostart` (`LeastPrivilege`); accepts `SyrgridLite-*` update packages only and hard-blocks Pro packages | `%LOCALAPPDATA%\CoreForgeStudio`; `\CoreForgeStudio\Autostart` (`HighestAvailable`); accepts Pro update packages only and excludes Lite packages |
+
+> Both editions can coexist side-by-side on the same Windows machine. Configuration folders, single-instance mutexes, scheduled tasks, and in-app update channels are completely isolated so neither edition overwrites or cross-grades the other.
+
+---
+
+## 2. Why Syrgrid Pro Requests Administrator Privileges and How We Minimize the Attack Surface
+
+Syrgrid Pro reads low-level silicon telemetry, configures CPU/DDR5 hardware parameters, and manages system-wide Windows scheduling policies—operations that require administrator privileges on Windows. To minimize privileged exposure, Syrgrid Pro enforces a **dual-process privilege separation architecture**:
+
+| Process | Privileges &amp; Responsibilities | Security Hardening &amp; Isolation Controls |
+|---|---|---|
+| `CoreForge.Host.exe` | Desktop window (`WPF + WebView2`), user-mode game core scheduling (Win32 `CpuSets` / 4D QoS priority), timer resolution guard, native NVIDIA GPU OC / fan control / 3D DRS profiles (directly invoking OS-signed `nvapi64.dll` + `nvml.dll` with zero third-party GPU kernel drivers), pre-write configuration snapshots, and `StartupGpuGuard` circuit breaker | Scrubs `WEBVIEW2_*` environment variables at startup (blocking `--remote-debugging-port` injection); disables DevTools, browser context menus, browser accelerator keys, external drag-and-drop, and Host Objects; strictly enforces WebView2 message origin `https://app.coreforge`; loads WebUI assets directly from an encrypted in-memory archive (no plaintext `wwwroot/` directory on disk in release builds). |
+| `worker\CoreForge.HardwareWorker.exe` | Isolated hardware subprocess (can be stopped at any time from the top toolbar to release all driver handles immediately): handles PawnIO sensor/SMU/MSR/SMN access and `root\wmi:AMD_ACPI` motherboard firmware transactions | Bound to a host Win32 Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` so the worker terminates immediately if the host exits); communicates over a 128-bit CSPRNG random Named Pipe; elevated pipe DACL **grants access exclusively to `BUILTIN\Administrators` and `NT AUTHORITY\SYSTEM`** (stripping standard user SIDs to block same-user Medium-IL UAC bypasses); mutually verifies client/server PIDs and host executable path, completing a constant-time 256-bit one-time session token handshake passed via private child environment block; hardened builds pin the exact `HardwareWorker.exe` SHA-256 inside `CoreForge.Host.exe` to prevent binary substitution on disk. |
+
+---
+
+## 3. Kernel Driver Inventory &amp; "Zero WinRing0 / Zero RTCore64" Guarantee
+
+- **Syrgrid Lite Zero-Ring-0 Guarantee**: `SyrgridLite.exe` excludes the embedded `PawnIO_setup.exe` resource at compile time, omits `CoreForge.HardwareWorker.exe` and all `.bin` hardware modules, and enforces automated post-build assertions verifying that zero `.sys` drivers or hardware worker binaries exist in the output directory or portable `.zip`.
+- **Syrgrid Pro Explicitly Excludes WinRing0 and RTCore64**: Syrgrid Pro **never bundles, installs, or loads** `WinRing0x64.sys` / `WinRing0.sys` (which carry known local privilege escalation vulnerabilities such as `CVE-2020-14979` and routinely trigger anticheat blocks) and **never uses** the legacy third-party GPU overclocking driver `RTCore64.sys`. Pro's native GPU overclocking and fan workbench communicates exclusively through Microsoft/NVIDIA OS-signed user-mode display driver libraries (`nvapi64.dll` and `nvml.dll`).
+- **Sole Kernel Driver Used in Pro — PawnIO**:
+  - Syrgrid Pro relies on the third-party, open-source, digitally signed **PawnIO** driver (authored by `namazso`, an open-source restricted module-execution driver).
+  - Unlike legacy arbitrary-read/write Ring-0 drivers, PawnIO exposes no arbitrary kernel memory read/write primitives and executes only cryptographically signed allowlisted bytecode modules.
+  - Every PawnIO module and embedded bootstrapper shipped with Syrgrid Pro is SHA-256 pinned and verified via `wintrust.dll!WinVerifyTrust` prior to loading or execution:
+
+| Component | Purpose | Expected Signer Subject | Pinned SHA-256 |
+|---|---|---|---|
+| `PawnIO_setup.exe` (embedded, Pro only) | On-demand silent deployment of the official signed PawnIO driver | `CN=namazso.eu, O=namazso` | `1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032` |
+| `MicrosoftEdgeWebview2Setup.exe` (embedded) | Official Microsoft WebView2 Runtime bootstrapper fallback on stripped OS builds | `CN=Microsoft Corporation` | `32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4` |
+| `IntelMSR.bin` (embedded, `PawnIO.Modules 0.2.12`) | Allowlisted Intel MSR read/write (`PL1`/`PL2`/`Tau`/OC Mailbox, etc.) | PawnIO cryptographic module signature | `30a5a302283de1e080dfee99e686eca91d7e53e911095cb91a320fb961f1ce12` |
+| `RyzenSMU.bin` / `AMDFamily17.bin` | AMD SMU real-time tuning and read-only UMC SMN DRAM timing decode | Embedded inside signed `LibreHardwareMonitorLib 0.9.6` | Loaded from embedded assembly stream; untrusted disk overrides are rejected |
+
+---
+
+## 4. Exact Hardware, Registry &amp; OS Write Surface
+
+1. **AMD Silicon &amp; Firmware Interfaces (Pro only)**:
+   - `RyzenSMU.bin`: Dispatches validated RSMU / MP1 commands strictly to `CodeName`-verified CPU families (covering desktop/HX per-core CO, Curve Shaper, BoostLimit, Scalar, and PPT/TDC/EDC, plus calibrated power/thermal ceilings on Strix Point / Hawk Point / Phoenix / Rembrandt / Cezanne mobile APUs), serialized under the system-wide `Global\Access_PCI` mutex.
+   - `root\wmi:AMD_ACPI`: Writes motherboard APCB parameters inside atomic transactions (`Command Buffer Start -> RunCommand -> Command Buffer End`), aborting without commit if any step fails.
+2. **Intel Silicon Interfaces (Pro only)**:
+   - `IntelMSR.bin`: Accesses strictly 13 documented architectural allowlisted MSRs (`0x150`, `0x194`, `0x19C`, `0x1A0`, `0x1A2`, `0x1AD`, `0x1AE`, `0x1B1`, `0x606`, `0x610`, `0x620`, `0x650`, `0x651`), explicitly masking off Bit 63 on `0x610` (PKG power lock) and Bit 30 on `0x1A2` (thermal target lock) so hardware registers are never locked until cold reset.
+   - Optional bridge to an already-installed official Intel XTU CLI binary.
+3. **Native NVIDIA GPU Overclocking &amp; Thermal Control (Pro only)**:
+   - Dynamically binds OS-installed, NVIDIA-signed `nvapi64.dll` and `nvml.dll` dual channels (**zero `RTCore64.sys` and zero `WinRing0`**), supporting RTX 20/30/40 and RTX 50 Blackwell core/VRAM clock offsets, power/thermal limits, V-F sweet-spot frequency-voltage locks, and 3-mode fan curves.
+   - Saves a timestamped `"gpu-oc"` pre-write snapshot before every apply; startup auto-apply is guarded by `StartupGpuGuard`'s **45-second boot TDR observation circuit breaker** (skipping hardware writes automatically on next boot if an unclean reset or `nvlddmkm` TDR occurs within 45 seconds); custom fan curves enforce a mandatory `>= 85°C -> 100%` hardware thermal ceiling and hand fan control back to GPU VBIOS automatically upon exit or reset.
+   - Syrgrid Lite physically excludes and server-side blocks all `gpu.oc.*` endpoints and `StartupGpuGuard`.
+4. **Windows Registry &amp; System Configuration**:
+   - **Game Core Scheduling**: **Zero DLL injection, zero DirectX/Vulkan hooking, and zero game process memory reads/writes**. Uses documented Win32/NT scheduling APIs (`SetProcessDefaultCpuSets`, `SetThreadIdealProcessorEx`, `SetPriorityClass`, etc.) plus optional backup-tracked `HKLM\...\Image File Execution Options\<Game>\PerfOptions` entries (restored cleanly from snapshot on disable or uninstall).
+   - **OS Kernel Tuning**: Every change requires a DryRun diff preview and writes a timestamped JSON pre-write snapshot under `%LOCALAPPDATA%\CoreForgeStudio\snapshots\` (or `%LOCALAPPDATA%\SyrgridLite\snapshots\`) for one-click rollback.
+   - **Scheduled Tasks**: Registered under `\CoreForgeStudio\` or `\SyrgridLite\` solely when the user enables autostart or runs cross-reboot Auto-OC validation; cleaned up completely during uninstallation.
+5. **OS Reinstall &amp; Driver Continuity Workbench (Pro only)**:
+   - **Two-Phase Physical Partition Isolation &amp; Confirmation Gates**: Enumerates physical disks/partitions and automatically blocks external USB drives, partitions `< 32 GB`, and locked BitLocker volumes; forces OS images, exported drivers, and staging payloads onto a non-target NTFS partition (`<CacheDrive>:\SyrgridOSWorkspace`) separate from the target OS partition.
+   - **Lossless Staging &amp; One-Click Rollback**: Phase 1 backs up `EasyRC.INI` to `EasyRC.INI.syrgrid.bak` before staging, enabling one-click cancellation that removes all Syrgrid-staged `bin\AddDrive\DrvX64` INF folders and `$OEM$` unattend scripts; Phase 2 (`EasyRCV3.exe`) requires checking an explicit format warning and typing the target partition phrase (such as `FORMAT C:`).
+   - **Driver Export &amp; Streaming Checksum Verification**: Invokes built-in Windows `pnputil.exe`, `netsh.exe`, and `dism.exe` via parameterized `ArgumentList` calls (zero shell string concatenation); supports HTTP `Range` resumption and streaming `SHA-256` verification, deleting quarantined partial downloads automatically on hash mismatch.
+
+---
+
+## 5. Network Behavior &amp; Zero-Telemetry Statement
+
+Syrgrid contains **zero telemetry analytics, zero background usage beacons, zero automatic crash-dump uploads, and zero user-tracking SDKs**. Outbound HTTPS requests occur exclusively in three user-transparent scenarios:
+
+1. **Update Checks**: Queries `https://api.github.com/repos/timexingxin/Syrgrid/releases/latest` (startup checks can be disabled under *Settings -> Software Update*).
+2. **In-App Update &amp; OS Image Downloads**: Restricted to official GitHub Releases domains or allowlisted HTTPS mirrors; **automatic unverified HTTP redirects are disabled**, validating every redirect hop against the HTTPS domain allowlist; mirror downloads enforce **mandatory 64-hex SHA-256 verification** (plus `SYRGM1` signed manifest &amp; anti-SSRF private/loopback DNS blocking); elevated update staging scripts are written only to administrator-ACL-protected `%PROGRAMDATA%\CoreForgeStudio\Updates\`.
+3. **WebView2 Missing-Runtime Fallback**: If the embedded bootstrapper is unavailable on a stripped OS, fetches strictly from Microsoft's official `https://go.microsoft.com/fwlink/p/?LinkId=2124703` endpoint and verifies a valid `Microsoft Corporation` `WinVerifyTrust` signature before execution.
+
+In a completely air-gapped / firewall-blocked offline environment, 100% of Syrgrid's local monitoring, core scheduling, OS tuning, benchmarking, and overclocking features operate normally.
+
+---
+
+## 6. Code Signing Status &amp; Honest Disclosure
+
+We recognize a fundamental security truth: **"Closed-source binaries + administrator privileges + hardware interaction" naturally carry a high trust bar, and a SHA-256 hash alone proves only integrity against the publisher's upload—not publisher identity or independent audit.**
+
+- **Current Authenticode Status (Honest Disclosure)**: In community builds compiled without an active commercial OV/EV code-signing certificate or Azure Trusted Signing profile, `SyrgridLite.exe`, `CoreForge.Host.exe`, `CoreForge.HardwareWorker.exe`, and `Syrgrid-Setup-win-x64.exe` are **unsigned binaries** (`authenticodeSigned: false` in `build-provenance.json`), and Windows SmartScreen may display an "Unknown Publisher" prompt. We never claim binaries are signed when they are not.
+- **Production-Ready Signing &amp; Provenance Pipeline**: `build-lite.ps1`, `build-portable.ps1`, and `build-installer.ps1` natively integrate `signtool.exe` SHA-256 + RFC 3161 timestamp signing along with automated `SHA256SUMS.txt` and `build-provenance.json` generation (recording edition, zero-driver flags, Git commit, .NET SDK version, hardening switches, and pinned worker SHA-256). Once formal Authenticode signing is active, the in-app updater automatically enforces **signature continuity**—preventing a signed host from updating to an unsigned or differently signed binary.
+- **Honest IP-Protection Scope**: Release builds strip `.pdb` symbols, `.xml` docs, and local build-path mappings, enable ReadyToRun compilation, and pack obfuscated frontend assets into an encrypted in-memory bundle (no plaintext `wwwroot/` folder on disk). We state transparently that while in-memory asset encryption and ReadyToRun deter casual scraping, script repackaging, and DevTools extraction, no client-side software mechanism can defeat a determined kernel-debugger operator with local administrator access.
+
+---
+
+## 7. Independent User Verification Guide (PowerShell)
+
+After downloading any release package, you can verify every claim below in Windows PowerShell **before running the executable**:
+
+```powershell
+# 1. Verify release package hashes against SHA256SUMS.txt (or run .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .)
+Get-FileHash -Algorithm SHA256 .\SyrgridLite-Portable-win-x64.zip, .\Syrgrid-Setup-win-x64.exe, .\Syrgrid-Portable-win-x64.zip -ErrorAction SilentlyContinue
+
+# 2. Inspect Authenticode signature status (reports Valid once signed with OV/EV or Azure Trusted Signing)
+Get-AuthenticodeSignature .\SyrgridLite.exe, .\CoreForge.Host.exe, .\worker\CoreForge.HardwareWorker.exe -ErrorAction SilentlyContinue
+
+# 3. Confirm Syrgrid Lite contains zero kernel drivers and zero HardwareWorker binaries (must return 0 matches)
+Get-ChildItem -Recurse -File | Where-Object { $_.Name -match 'HardwareWorker|PawnIO|WinRing0|RTCore64|IntelMSR|RyzenSMU' }
+
+# 4. Verify the official digital signature on PawnIO (installed on demand by Syrgrid Pro only)
+Get-AuthenticodeSignature "C:\Program Files\PawnIO\PawnIOLib.dll" -ErrorAction SilentlyContinue
+
+# 5. Confirm zero vulnerable WinRing0 or RTCore64 services are registered on your PC
+Get-Service -Name "WinRing0_1_2_0", "RTCore64" -ErrorAction SilentlyContinue
+```
+
+You may also submit the installer or portable archive hashes to VirusTotal for multi-engine cross-checking before first launch, and block outbound network access for `SyrgridLite.exe` / `CoreForge.Host.exe` in Windows Defender Firewall to verify offline operation independently.
