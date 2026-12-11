@@ -18,6 +18,7 @@
     <code>Lite (Zero Kernel Driver) / Pro (Signed PawnIO)</code>
   </p>
   <p>
+    <a href="https://syrgrid.vercel.app/"><strong>Official Website</strong></a> ·
     <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.1"><strong>Download v1.7.1</strong></a> ·
     <a href="#pro-vs-lite-dual-edition-positioning">Pro vs Lite</a> ·
     <a href="#core-allocation-and-5-tier-game-scheduler">5-Tier Core Scheduler</a> ·
@@ -172,9 +173,9 @@ All official release packages and `SHA256SUMS.txt` are published on [GitHub Rele
 
 | Release Asset | File Name | Size | Direct Download (v1.7.1) | SHA-256 Checksum |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.64 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Setup-win-x64.exe) | `c4229aaead2afcec57d1d7bbef48d7757daeee1526a6e625ebb71679e1eaac7c` |
-| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `112.96 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Portable-win-x64.zip) | `ad198de71c9c5bf09e2cf1f74a1d9f00bf2bb202da3f390147cb3fff44854dbd` |
-| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `75.17 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/SyrgridLite-Portable-win-x64.zip) | `93f831933c2f8463a37f9e3b84116c6082b35907cc8131c7f540d91edbf7279d` |
+| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.64 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Setup-win-x64.exe) | `bd76ab2e11d1c94e87a60e82bb90bf720d166bf5747b2a09050dcda1859d2c8e` |
+| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `112.96 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Portable-win-x64.zip) | `96935f8e8b2484cbebfebae77837604b2e0175aeb7ec2ccf5e329820517ca090` |
+| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `72.23 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/SyrgridLite-Portable-win-x64.zip) | `d3d5a3ad34b0322a4794af8b79a02eb5b5b5f17355a7540bc23482217bf439af` |
 
 Verify `SHA-256` checksums, zero-driver Lite archive hygiene, and the absence of vulnerable third-party kernel drivers in Windows PowerShell before running:
 

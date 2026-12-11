@@ -18,6 +18,7 @@
     <code>Lite (物理零驱动) / Pro (签名 PawnIO)</code>
   </p>
   <p>
+    <a href="https://syrgrid.vercel.app/"><strong>官方网站</strong></a> ·
     <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.1"><strong>下载 v1.7.1</strong></a> ·
     <a href="#pro-与-lite-双版本定位10-秒选对版本">Pro 与 Lite 怎么选</a> ·
     <a href="#核心分配与五档游戏调度">核心分配与五档游戏调度</a> ·
@@ -171,9 +172,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 | 发行资产 | 文件名 | 大小 | 下载直链（v1.7.1） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.64 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Setup-win-x64.exe) | `c4229aaead2afcec57d1d7bbef48d7757daeee1526a6e625ebb71679e1eaac7c` |
-| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `112.96 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Portable-win-x64.zip) | `ad198de71c9c5bf09e2cf1f74a1d9f00bf2bb202da3f390147cb3fff44854dbd` |
-| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `75.17 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/SyrgridLite-Portable-win-x64.zip) | `93f831933c2f8463a37f9e3b84116c6082b35907cc8131c7f540d91edbf7279d` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.64 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Setup-win-x64.exe) | `bd76ab2e11d1c94e87a60e82bb90bf720d166bf5747b2a09050dcda1859d2c8e` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `112.96 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/Syrgrid-Portable-win-x64.zip) | `96935f8e8b2484cbebfebae77837604b2e0175aeb7ec2ccf5e329820517ca090` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.23 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.1/SyrgridLite-Portable-win-x64.zip) | `d3d5a3ad34b0322a4794af8b79a02eb5b5b5f17355a7540bc23482217bf439af` |
 
 下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 
