@@ -7,10 +7,10 @@
   <p><strong>User-Mode Game Core Scheduler &amp; Full-Spectrum Windows Hardware Tuning Workbench</strong></p>
   <p>
     <strong>Syrgrid Lite (Zero-Driver Edition)</strong>: Pure one-click low-latency tuning + *Delta Force* &amp; *CS2* suites + dedicated user-mode Core Pool &amp; scheduler<br />
-    <strong>Syrgrid Pro (Full Workbench)</strong>: 5-Tier Core Scheduler 2.0 · *Delta Force* &amp; *CS2* Game Studio + DLSS 4.5 · Full-Load Auto-OC &amp; Direct BIOS Write · Native Signed NVIDIA GPU OC · One-Click OS Reinstall
+    <strong>Syrgrid Pro (Full Workbench)</strong>: 5-Tier Core Scheduler 3.0 (X3 Apex 3.0 / G0 Gentle 3.0) · *Delta Force* &amp; *CS2* Game Studio + DLSS 4.5 · Full-Load Auto-OC &amp; Direct BIOS Write · Native Signed NVIDIA GPU OC · One-Click OS Reinstall
   </p>
   <p>
-    <code>v1.7.2</code> ·
+    <code>v1.8.0</code> ·
     <code>Windows 10 / 11 x64</code> ·
     <code>Built-in ZH/EN Bilingual UI</code> ·
     <code>AMD &amp; Intel · Desktop / Laptop</code> ·
@@ -19,7 +19,7 @@
   </p>
   <p>
     <a href="https://syrgrid.vercel.app/"><strong>Official Website</strong></a> ·
-    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.2"><strong>Download v1.7.2</strong></a> ·
+    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.0"><strong>Download v1.8.0</strong></a> ·
     <a href="#pro-vs-lite-dual-edition-positioning">Pro vs Lite</a> ·
     <a href="#core-allocation-and-5-tier-game-scheduler">5-Tier Core Scheduler</a> ·
     <a href="#full-spectrum-deep-hardware-tuning">Deep Hardware Tuning</a> ·
@@ -96,9 +96,9 @@ Built for AMD Single/Dual-CCD 3D V-Cache, hybrid Zen 5 + Zen 5c APUs, Intel 12th
 
 - **`S1 Focus` (Single-Lead Tracking · Lite Flagship &amp; Pro)**: Pins the primary simulation/render thread onto a top-ranked physical golden core and steers secondary render threads through a true-core soft corridor for 4–6 core systems and main-thread-bound esports titles.
 - **`D2 Dual-Engine` (Thermally Spaced Dual-Lead · Lite &amp; Pro)**: Anchors primary and secondary lead threads across thermally spaced golden cores with anti-swap hysteresis while preserving a full-width worker pool for heavy teamfights and multi-core AAA open-world engines.
-- **`X3 Apex` (3-Track RHI Exclusive · Pro 8C+ Flagship)**: Pairs thermally spaced dual golden leads with a topology-adaptive 3-track RHI render corridor and sinks asset-streaming / shader-compilation bursts onto tail cores without global boost lockups.
+- **`X3 Apex 3.0` (3-Track RHI Exclusive · Pro 8C+ Flagship)**: Unifies worker pool budgeting via `EvaluateWorkerBudget` across lead stripping, 3rd-track RHI promotion, fallback corridors, and NoiseSink 3.0 (guaranteeing `>= 6` clean physical worker cores and capping NoiseSink at `<= 1` core on dual-CCD / `8P+16E` rigs with dedicated background cores), fixes descending strongest-first escape selection (`PlanJointLeadEscapes`), excludes `LP-E` and AMD `Zen 5c` compact cores from V9 primary big-core budgets, and protects parallel worker pools for *CS2* &amp; *Naraka*.
 - **`P0 PureCore` (Physical `SMT0` Fortress · Pro)**: Constructs a reboot-free, per-game pure physical-core (`SMT0`) execution domain on `>= 6` big-core processors—eliminating intra-core SMT1 sibling contention and E-core jitter during gameplay and restoring all system threads the instant the game exits.
-- **`G0 Gentle` (Domain Purification &amp; Anticheat-First · Lite &amp; Pro)**: Zero game thread stripping paired with an asymmetric `Core 0` background fence and non-intrusive golden-core soft guidance (single-shot silent breaker on anticheat rejection), auto-purifying Dual-CCD X3D / Intel hybrid systems onto 3D V-Cache CCD0 / pure P-cores—purpose-built for *Delta Force* (ACE) and *VALORANT* (Riot Vanguard).
+- **`G0 Gentle 3.0` (Zero-Overlap Purification &amp; Anticheat-First · Lite &amp; Pro)**: Single-CCD `>= 6C` defaults to `C1..N` with zero-overlap `Core 0` background fencing (auto-migrating legacy `v1.7.x` Gentle rules and disabling browser tail-core spillover), paired with non-intrusive golden-core soft guidance (single-shot silent breaker on ACE rejection), full-lifecycle zero `OpenThread` for Riot Vanguard (*VALORANT* &amp; *League of Legends*), and automatic purification onto 3D V-Cache CCD0 / pure P-cores.
 
 <div align="center">
   <img src="assets/scheduler.png" width="96%" alt="Syrgrid 5-Tier Core Scheduler and Game Rule Engine" />
@@ -151,10 +151,11 @@ Reinstalling a clean Windows gaming environment no longer requires USB flash dri
 
 ## Game Studio (*Delta Force* &amp; *CS2*) and Verifiable Trust Architecture
 
-`v1.7.2` ships **full-stack Simplified Chinese / English live bilingual UI** across Syrgrid Pro, Syrgrid Lite, system tray menus, and the single-file installer (with automatic Windows UI language detection on first launch), features the dedicated **Game Studio** for ***Delta Force*** and ***Counter-Strike 2 (CS2)***, and hardens community preset, Lite/Pro isolation, and update supply-chain integrity (backed by `1,442` automated Release contract and security regression tests):
+`v1.8.0` ships **full-stack Simplified Chinese / English live bilingual UI** across Syrgrid Pro, Syrgrid Lite, system tray menus, and the single-file installer (with automatic Windows UI language detection on first launch), introduces **`X3 Apex 3.0` &amp; `G0 Gentle 3.0`** plus **4 P0 engine &amp; UI reliability closures**, and features the dedicated **Game Studio** for ***Delta Force*** and ***Counter-Strike 2 (CS2)*** (backed by `1,467` automated Release contract and security regression tests: `920` Core + `547` Engine):
 
-- ***CS2* One-Click 12-Item Per-App Driver Suite (Pro &amp; Lite)**: Applies 12 legacy NVIDIA driver settings strictly to the `cs2.exe` NVAPI DRS profile without touching global settings or other games. Supports both **Fixed Refresh (V-Sync Off)** and **G-SYNC Compatible (G-SYNC + V-Sync On)** monitor branches, High Performance / Performance texture quality selection, Low Latency Mode = Off so in-game NVIDIA Reflex takes over, live 12-item readback verification, pre-write snapshot rollback, 1-click driver default restore, and optional `cs2.exe` Core Scheduler linkage—with zero unsolicited launch options or game config edits.
-- ***Delta Force* ACE-Safe One-Click Suite &amp; DLSS 4.5 Model Selector (Pro &amp; Lite)**: Orchestrates an ACE-safe OS low-latency preset (`0.500 ms` timer, windowed flip optimizations, shortest keyboard repeat, NIC TCP NoDelay—strictly excluding high-risk OS/defender overrides), links pure user-mode **Gentle 2.0 / Dual-Engine 2.0** scheduling + Dynamic Hot Isolation, detects conflicting static `ReservedCpuSets` with 1-click clearing, and binds official NVAPI DRS (`0x10E41DF3`) for 5 **DLSS 4 / 4.5 model presets** (`Latest`, `Preset M`, `Preset K`, `Preset L`, `Default`). Zero `.ini` or `.dll` file tampering, paired with an interactive 16-item competitive graphics checklist.
+- **`X3 Apex 3.0` / `G0 Gentle 3.0` &amp; 4 P0 Reliability Closures**: Enforces full-lifecycle zero `OpenThread` across apply, orphan hydration, Gentle switching, and exit/deactivation restore for Vanguard-protected *VALORANT* and *League of Legends*; guarantees atomic Step 3 / 3b ordering so Tier-3 explicit bindings release strictly AFTER `EnsureRuleProcessDefaultCpuSetsMatchesNoLock` OS readback succeeds (with safe rollback on failure); introduces tri-state `CaptureState` (`Unknown`/`KnownEmpty`/`KnownValue`), persistent `RestorePending`, symmetric thread `MemoryPriority` restore, and 4-DWORD IFEO partial-write rollback; and replaces blind pass-through checks with real OS `GetProcessDefaultCpuSets` / `GetProcessAffinityMask` readback + `FlexRuntimeDiagnosticsDto` telemetry.
+- ***CS2* One-Click 12-Item Per-App Driver Suite (Pro &amp; Lite)**: Applies 12 legacy NVIDIA driver settings strictly to the `cs2.exe` NVAPI DRS profile without touching global settings or other games. Supports both **Fixed Refresh (V-Sync Off)** and **G-SYNC Compatible (G-SYNC + V-Sync On)** monitor branches, High Performance / Performance texture quality selection, Low Latency Mode = Off so in-game NVIDIA Reflex takes over, live 12-item readback verification, pre-write snapshot rollback, 1-click driver default restore, and topology-aware `cs2.exe` Core Scheduler linkage (with `isolation.hot.set` gated on rule save success)—with zero unsolicited launch options or game config edits.
+- ***Delta Force* ACE-Safe One-Click Suite &amp; DLSS 4.5 Model Selector (Pro &amp; Lite)**: Orchestrates an ACE-safe OS low-latency preset (`0.500 ms` timer, windowed flip optimizations, shortest keyboard repeat, NIC TCP NoDelay—strictly excluding high-risk OS/defender overrides and defaulting `includeStandbyClean` to `false`), links pure user-mode **Gentle 3.0 / Dual-Engine 2.0** scheduling + Dynamic Hot Isolation, detects conflicting static `ReservedCpuSets` with 1-click clearing, and binds official NVAPI DRS (`0x10E41DF3`) for 5 **DLSS 4 / 4.5 model presets** (`Latest`, `Preset M`, `Preset K`, `Preset L`, `Default`). Zero `.ini` or `.dll` file tampering, paired with an interactive 16-item competitive graphics checklist.
 - **Integrated NVIDIA App Companion Settings (Pro &amp; Lite)**: Surfaces the 2 recommended NVIDIA App client checks across both *Delta Force* and *CS2* suites (`Settings -> Features / Connect Agents & Apps -> Allow AI Agents to Control NVIDIA App: Off` and `System -> Performance -> Automatic Tuning`) alongside 1-click NV App Auto-Optimize blocking and cross-card check sync.
 - **Syrgrid Lite Dedicated User-Mode "Core Pool" Page (Zero Kernel Driver)**: Adds a dedicated **Core Pool** sidebar page displaying CCD / 3D V-Cache / P+E physical cores and logical threads with scope switching (`Global + All Rules`, `Focus / Dual Only`, or per-game custom pools). Saving directly syncs managed rules and hot-applies to live games with `GetProcessDefaultCpuSets` readback verification.
 - **Zero-Trust Community Preset Sandbox &amp; Zero-PII Exporter (`SYRGC1`)**: Built-in read-only sandbox inspects `SYRGC1` (NIST P-256 `ES256`) signed envelopes and `.syrgrid-preset.json` files (`<= 256 KiB`, JSON depth `<= 16`), hard-blocking unsafe silicon voltages (`VSOC > 1300 mV`), thermal fan traps, `AutoApplyOnStartup=true` persistence injection, script/registry/path traversal payloads, and hardware-OC field smuggling into Lite—with zero hardware writes. Exporting presets automatically strips Windows usernames, emails, IP/MAC addresses, Wi-Fi credentials, and license tokens.
@@ -171,13 +172,13 @@ Reinstalling a clean Windows gaming environment no longer requires USB flash dri
 
 ## Official Downloads and Offline Verification
 
-All official release packages and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases/tag/v1.7.2). Community builds compiled without an active commercial OV/EV or Azure Trusted Signing certificate honestly report `authenticodeSigned: false` in `build-provenance.json`.
+All official release packages and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.0). Community builds compiled without an active commercial OV/EV or Azure Trusted Signing certificate honestly report `authenticodeSigned: false` in `build-provenance.json`.
 
-| Release Asset | File Name | Size | Direct Download (v1.7.2) | SHA-256 Checksum |
+| Release Asset | File Name | Size | Direct Download (v1.8.0) | SHA-256 Checksum |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.65 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/Syrgrid-Setup-win-x64.exe) | `68522b1ac5649b8180f6f42a2bff627c748a692e202a8a4540d940f469826f46` |
-| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `113.00 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/Syrgrid-Portable-win-x64.zip) | `56e298a91a2e8921d8ad335dded508c2edbe43cc7a4c8e3ca928046bbf451b7c` |
-| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `72.30 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/SyrgridLite-Portable-win-x64.zip) | `b1a6ddd3769e50830ca2fcf311107a375e93ee398ab54e125661cab2ef88aa06` |
+| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.79 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/Syrgrid-Setup-win-x64.exe) | `283d71cf63ae42cb32f45757be590a0ab0cd65f636fcc6c26a8ac071b878690b` |
+| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `113.13 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/Syrgrid-Portable-win-x64.zip) | `72f2a3faf507af9d0e0e935c1740ee179a0d3565af760a0288955343011789ec` |
+| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `75.33 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/SyrgridLite-Portable-win-x64.zip) | `784107ebe733be81a7feb58d578ac39bce653aea50ff314c45772bf0d99e282d` |
 
 Verify `SHA-256` checksums, zero-driver Lite archive hygiene, and the absence of vulnerable third-party kernel drivers in Windows PowerShell before running:
 
