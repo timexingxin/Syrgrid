@@ -120,7 +120,7 @@ jobs:
           if ($src -match 'Assembly\]::Load(?:From|File|WithPartialName)?\(|Assembly\.Load(?:From|File)?\(|ReflectionOnlyLoad(?:From)?\(') {
             throw "Forbidden Assembly.Load invocation detected in Verify-SyrgridTrust.ps1"
           }
-          if ($src -notmatch 'IMAGE_SUBSYSTEM_NATIVE|Subsystem\s*==\s*1') {
+          if ($src -notmatch 'Subsystem\s*-eq\s*1' -or $src -notmatch 'ntoskrnl\.exe') {
             throw "Expected content-level PE Subsystem==1 native driver check in Verify-SyrgridTrust.ps1"
           }
           Write-Host "Verify-SyrgridTrust.ps1 AST parse and zero-Assembly.Load static check PASSED."
