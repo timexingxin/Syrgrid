@@ -10,7 +10,7 @@
     <strong>Pro 完整工作台</strong>：五档核心调度 3.0（S1 凝锋 2.0 / X3 穹顶 3.0 / G0 柔光 3.0） · 《三角洲行动》/《CS2》双专属游戏专调与 DLSS 4.5 · 满压自动超频与免进 BIOS 直写 · 原生显卡超频温控 · 一键重装系统
   </p>
   <p>
-    <code>v1.8.2</code> ·
+    <code>v1.8.3</code> ·
     <code>Windows 10 / 11 x64</code> ·
     <code>内置中/英双语界面</code> ·
     <code>AMD &amp; Intel · 台式机 / 笔记本</code> ·
@@ -19,7 +19,7 @@
   </p>
   <p>
     <a href="https://syrgrid.vercel.app/"><strong>官方网站</strong></a> ·
-    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.2"><strong>下载 v1.8.2</strong></a> ·
+    <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.3"><strong>下载 v1.8.3</strong></a> ·
     <a href="#pro-与-lite-双版本定位10-秒选对版本">Pro 与 Lite 怎么选</a> ·
     <a href="#核心分配与五档游戏调度">核心分配与五档游戏调度</a> ·
     <a href="#全方位硬件深度调试">全方位硬件深度调试</a> ·
@@ -150,9 +150,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 ## 游戏专调（《三角洲行动》&amp;《CS2》）与可独立核验信任体系
 
-`v1.8.2` 全系支持 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），全面升级 **主线程独占核「严格纯 `CpuSets` 单核零漂移」&amp; 排除 CPU 0**、完成 **双轮底层安全与可靠性审计全量闭环**，并集成独立 **「游戏专调」双游戏专属工作台（《三角洲行动》&amp;《CS2》）**（全库受 `1,523` 项 Release 自动化契约与安全回归用例门禁保护：`947` Core + `576` Engine）：
+`v1.8.3` 全系支持 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），全面升级 **智能游戏资产内存预热（PreCache）核心引擎与日常维护安全交互**，同时保留 **主线程独占核「严格纯 `CpuSets` 单核零漂移」** 与 **「游戏专调」双游戏工作台（《三角洲行动》&amp;《CS2》）**（全库受 `1,535` 项 Release 自动化契约与安全回归用例门禁保护：`947` Core + `588` Engine）：
 
-- **主线程独占核「严格纯 `CpuSets` 单核零漂移」与双轮审计闭环（`v1.8.2`）**：新增严格纯 `CpuSets` 单核独占模式（按整颗物理核维度校验全部 SMT 同胞线程已从 Worker 池完整剥离，低核数或无合格逃生核平台自动安全降级至共享公共工作池），Pro 与 Lite 侧栏「核心池」同步联动并支持互斥/混合态清晰回显；完成写前原值 WAL 全链路原子闭环（含进程、线程软绑、线程硬绑与启动壳热切换真实游戏 PID 窗口期）、Lite 全量执行层 `ForbidHardBind` 零硬亲和硬门禁（杜绝残留配置触发硬绑，批量策略更新保留已停用规则且不覆盖全局核心池）、热重绑代次失效校验以及结构化实况回执（退出游戏实时清零旧 PID/TID）；Fail-Closed 二进制验证确认 Lite 便携包（`72.56 MB`）含 `0` 个 `.sys`、`0` 个 `HardwareWorker` 与 `0` 个 `*PawnIO*` 资源。
+- **智能游戏资产内存预热（PreCache）核心重写与 Pro/Lite 维护体验升级（`v1.8.3`）**：修复《永劫无间》Unity `*_Data\StreamingAssets\` 无扩展名核心资产包漏扫并扩展 `.vpk`（`CS2`）/ `.pck` / `.wad` / `.cas` / `.rpf` 白名单（排除 `webviewsupport`/`cef` 浏览器 `.pak` 噪声）；移除 `FileOptions.SequentialScan` 并改用逐句柄 `SetFileInformationByHandle(FileIoPriorityHintInfo = IoPriorityHintVeryLow)` 仅降磁盘 I/O 而不拉低线程内存优先级，确保预热页以高优先级驻留 Standby List；改为游戏核心资产优先 + GPU 着色器补读（上限 `min(1024 MB, 预算/3)`，自动回填锁定配额）并回显真实 `StandbyDeltaMb` 缓存驻留增量；动态联动已安装游戏（先截断至最多 8 款再扫盘）并修正《无畏契约》嵌套目录命中；新增保护窗内「仅清低优废缓存（保留预热）」严格零升级保障（`allowEscalationToFull: false`）、着色器全量重置二次确认、中性青蓝 Standby 进度条与图例、Defender 目录逐项勾选与顺序无关去重，并修复 Lite 双版本共存横幅与页面标题重叠问题；Fail-Closed 二进制验证确认 Lite 便携包（`72.61 MB`）含 `0` 个 `.sys`、`0` 个 `HardwareWorker` 与 `0` 个 `*PawnIO*` 资源。
 - **《CS2》一键 12 项程序专属驱动优化（Pro &amp; Lite）**：严格针对 `cs2.exe` 独立 NVAPI DRS 档案写入 12 项旧版驱动配置（不影响系统全局或其他任何游戏），含 **普通固定刷新屏（垂直同步关）** 与 **G-SYNC 兼容屏（兼容 G-SYNC + 垂直同步开）** 双分支、纹理过滤「高性能 / 性能」切换、驱动低延迟设为关交由游戏内 NVIDIA Reflex 接管，支持 12 项实时回读核验、写前快照回滚、一键还原驱动默认及拓扑感知的 `cs2.exe` 核心调度联动（规则保存成功后再触发热隔离），不额外添加未要求的启动项或游戏配置改动。
 - **《三角洲行动》ACE 安全版一键优化 &amp; DLSS 4.5 模型选择（Pro &amp; Lite）**：提供 ACE 安全版系统低延迟预设（`0.500ms` 时钟、窗口化直通、键鼠最短延迟、网卡 TCP 低延迟，严格排除高危系统项；待机内存清理默认关闭按需手动触发）、自动联动纯用户态「柔光 3.0 / 双擎 2.0」核心调度与动态热隔离、静态 `ReservedCpuSets` 冲突一键清零；基于官方 NVAPI DRS（`0x10E41DF3`）直写 5 档 **DLSS 4 / 4.5 模型预设**（`Latest` / `Preset M` / `Preset K` / `Preset L` / `Default`），绝不篡改游戏 `.ini` 或替换 `.dll`，配套 16 项可勾选/可复制竞技画面核对清单。
 - **NVIDIA App 两项配套设置融合（Pro &amp; Lite 双游戏页同步）**：在《三角洲行动》与《CS2》页面同步内置 NVIDIA App 两项关键检查（① `设置 → 功能 / 连接智能体和应用 → 关闭「允许 AI 智能体控制 NVIDIA App」`；② `系统 → 性能 → 开启「自动调优」安全扫描`），联动一键关闭 NVIDIA App 自动改画质并支持跨卡实时勾选同步。
@@ -172,13 +172,13 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 ## 官方下载与离线安全验真
 
-全部正式发行包与统一校验清单 `SHA256SUMS.txt` 均发布于 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.2)：
+全部正式发行包与统一校验清单 `SHA256SUMS.txt` 均发布于 [GitHub Releases](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.3)：
 
-| 发行资产 | 文件名 | 大小 | 下载直链（v1.8.2） | SHA-256 校验值 |
+| 发行资产 | 文件名 | 大小 | 下载直链（v1.8.3） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `186.01 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/Syrgrid-Setup-win-x64.exe) | `06103f31df0011a0a93b99c03201d21443a622cf6423bc23289e243b4d441551` |
-| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.34 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/Syrgrid-Portable-win-x64.zip) | `3c652ecb40d6fd831fa1b4faac384726da9992b76e4110720181e8daa90a33ad` |
-| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.56 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/SyrgridLite-Portable-win-x64.zip) | `f977d019b76297a586dde983a9c1233e821c933f4d0ded3a6035a7647fbfe8bf` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `186.06 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.3/Syrgrid-Setup-win-x64.exe) | `8e1fe07ea7796e24f10f8f3071ed024d64e00bc42e9565232bf103e4314f0e6b` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.40 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.3/Syrgrid-Portable-win-x64.zip) | `84079a8246088b076131f1eac1c1c07a50607498526f1e4aa8ea911bbb5846da` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.61 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.3/SyrgridLite-Portable-win-x64.zip) | `7edba5bc19fb7d18228c610ffd72cb3114677fe984d9da04ecaf18f1d78e05bc` |
 
 下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 
