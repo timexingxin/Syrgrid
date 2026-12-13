@@ -121,6 +121,150 @@ function Get-StreamSha256Hex {
     }
 }
 
+function Get-DotNetSingleFileBundleAudit {
+    param([Parameter(Mandatory = $true)][byte[]]$ExeBytes)
+    $sig = [byte[]]@(0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38, 0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32, 0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18, 0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae)
+    $bundleOffset = -1L
+    $pos = 0
+    $limit = $ExeBytes.Length - $sig.Length
+    while ($pos -le $limit) {
+        $hit = [System.Array]::IndexOf($ExeBytes, $sig[0], $pos, ($limit - $pos + 1))
+        if ($hit -lt 0) { break }
+        $match = $true
+        for ($j = 1; $j -lt $sig.Length; $j++) {
+            if ($ExeBytes[$hit + $j] -ne $sig[$j]) { $match = $false; break }
+        }
+        if ($match -and $hit -ge 8) {
+            $cand = [System.BitConverter]::ToInt64($ExeBytes, $hit - 8)
+            if ($cand -gt 0 -and $cand -lt ($ExeBytes.Length - 20)) {
+                $bundleOffset = $cand
+                break
+            }
+        }
+        $pos = $hit + 1
+    }
+    if ($bundleOffset -le 0) {
+        return [ordered]@{ bundleFound = $false; fileCount = 0; forbiddenEntries = @(); engineDllBytes = $null; engineDllError = "Bundle signature/offset not found" }
+    }
+
+    $bundleForbiddenPatterns = @("*HardwareWorker*", "*PawnIO*", "*WinRing0*", "RTCore64*", "*.sys", "EasyRCV3*", "IntelMSR*", "RyzenSMU*", "AMDFamily17*", "smu-co-table*", "os-catalog.json", "*.pdb", "*.map")
+    $forbiddenHits = New-Object System.Collections.Generic.List[string]
+    [byte[]]$engineDllBytes = $null
+    $engineDllError = $null
+
+    $ms = New-Object System.IO.MemoryStream($ExeBytes, $false)
+    $br = New-Object System.IO.BinaryReader($ms, [System.Text.Encoding]::UTF8, $true)
+    try {
+        $ms.Position = $bundleOffset
+        $majorVersion = $br.ReadUInt32()
+        $minorVersion = $br.ReadUInt32()
+        $fileCount = $br.ReadInt32()
+        $null = $br.ReadString()
+        if ($majorVersion -ge 2) {
+            $null = $br.ReadInt64()
+            $null = $br.ReadInt64()
+            $null = $br.ReadInt64()
+            $null = $br.ReadInt64()
+            $null = $br.ReadUInt64()
+        }
+        for ($i = 0; $i -lt $fileCount; $i++) {
+            $offset = $br.ReadInt64()
+            $size = $br.ReadInt64()
+            $compressedSize = if ($majorVersion -ge 6) { $br.ReadInt64() } else { 0L }
+            $null = $br.ReadByte()
+            $relPath = $br.ReadString()
+            $leaf = [System.IO.Path]::GetFileName($relPath)
+            foreach ($pat in $bundleForbiddenPatterns) {
+                if ($leaf -ilike $pat) { $forbiddenHits.Add($relPath) }
+            }
+            if ($leaf -ieq "CoreForge.Engine.dll") {
+                if ($size -lt 2 -or $offset -lt 0) {
+                    $engineDllError = "Invalid bundle entry size/offset for CoreForge.Engine.dll"
+                } elseif ($compressedSize -gt 0) {
+                    if (($offset + $compressedSize) -gt $ExeBytes.Length) {
+                        $engineDllError = "Truncated compressed CoreForge.Engine.dll bundle entry"
+                    } else {
+                        $compMs = New-Object System.IO.MemoryStream($ExeBytes, [int]$offset, [int]$compressedSize, $false)
+                        $def = New-Object System.IO.Compression.DeflateStream($compMs, [System.IO.Compression.CompressionMode]::Decompress)
+                        $outMs = New-Object System.IO.MemoryStream([int]$size)
+                        try {
+                            $def.CopyTo($outMs)
+                            $engineDllBytes = $outMs.ToArray()
+                        } finally {
+                            $outMs.Dispose()
+                            $def.Dispose()
+                            $compMs.Dispose()
+                        }
+                    }
+                } else {
+                    if (($offset + $size) -gt $ExeBytes.Length) {
+                        $engineDllError = "Truncated uncompressed CoreForge.Engine.dll bundle entry"
+                    } else {
+                        $engineDllBytes = New-Object byte[] ([int]$size)
+                        [System.Buffer]::BlockCopy($ExeBytes, [int]$offset, $engineDllBytes, 0, [int]$size)
+                    }
+                }
+                if ($null -ne $engineDllBytes -and ($engineDllBytes.Length -ne $size -or $engineDllBytes[0] -ne 0x4D -or $engineDllBytes[1] -ne 0x5A)) {
+                    $engineDllError = "Extracted CoreForge.Engine.dll failed PE MZ / size validation (actual=$($engineDllBytes.Length), expected=$size)"
+                    $engineDllBytes = $null
+                }
+            }
+        }
+    } finally {
+        $br.Dispose()
+        $ms.Dispose()
+    }
+
+    return [ordered]@{
+        bundleFound = $true
+        fileCount = $fileCount
+        forbiddenEntries = $forbiddenHits.ToArray()
+        engineDllBytes = $engineDllBytes
+        engineDllError = $engineDllError
+    }
+}
+
+function Test-EngineDllBytesZeroPawnIo {
+    param(
+        [Parameter(Mandatory = $true)][byte[]]$DllBytes,
+        [Parameter(Mandatory = $true)][string]$Label
+    )
+    $tmpEngineDll = Join-Path ([System.IO.Path]::GetTempPath()) ("syrgrid-verify-" + [Guid]::NewGuid().ToString("N") + ".dll")
+    $prevEnv = $env:SYRGRID_CHECK_ENGINE_DLL
+    try {
+        [System.IO.File]::WriteAllBytes($tmpEngineDll, $DllBytes)
+        $env:SYRGRID_CHECK_ENGINE_DLL = $tmpEngineDll
+        $childScript = '$ErrorActionPreference = ''Stop''; try { $b = [System.IO.File]::ReadAllBytes($env:SYRGRID_CHECK_ENGINE_DLL); $asm = [System.Reflection.Assembly]::Load($b); [Console]::Out.WriteLine(''LOADED:'' + $asm.GetName().Name); $res = @($asm.GetManifestResourceNames()); [Console]::Out.WriteLine(''RES_COUNT:'' + $res.Count); foreach ($r in $res) { if ($r -ilike ''*PawnIO*'' -or $r -ilike ''*.sys'') { [Console]::Out.WriteLine(''FORBIDDEN_RES:'' + $r) } } } catch { [Console]::Error.WriteLine(''LOAD_ERR:'' + $_.Exception.Message); exit 3 }'
+        $childEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
+        $lines = @(& powershell.exe -NoProfile -NonInteractive -EncodedCommand $childEncoded)
+        if ($LASTEXITCODE -ne 0) {
+            return [ordered]@{ ok = $false; resourceCount = 0; forbidden = @(); error = "Child reflection inspection failed (exit $LASTEXITCODE) for $Label" }
+        }
+        $loadedName = $null
+        $resCount = -1
+        $forbidden = New-Object System.Collections.Generic.List[string]
+        foreach ($line in $lines) {
+            if ($line -match '^LOADED:(.+)$') { $loadedName = $Matches[1].Trim() }
+            elseif ($line -match '^RES_COUNT:(\d+)$') { $resCount = [int]$Matches[1] }
+            elseif ($line -match '^FORBIDDEN_RES:(.+)$') { $forbidden.Add($Matches[1]) }
+        }
+        if ($loadedName -cne "CoreForge.Engine") {
+            return [ordered]@{ ok = $false; resourceCount = 0; forbidden = @(); error = "Child reflection loaded unexpected assembly '$loadedName' for $Label" }
+        }
+        if ($resCount -lt 0) {
+            return [ordered]@{ ok = $false; resourceCount = 0; forbidden = @(); error = "Child reflection returned no manifest resource count for $Label" }
+        }
+        if ($forbidden.Count -gt 0) {
+            return [ordered]@{ ok = $false; resourceCount = $resCount; forbidden = $forbidden.ToArray(); error = "Forbidden embedded resource(s) in Lite CoreForge.Engine.dll ($Label): $($forbidden -join ', ')" }
+        }
+        return [ordered]@{ ok = $true; resourceCount = $resCount; forbidden = @(); error = $null }
+    } finally {
+        if ($null -eq $prevEnv) { Remove-Item Env:SYRGRID_CHECK_ENGINE_DLL -ErrorAction SilentlyContinue }
+        else { $env:SYRGRID_CHECK_ENGINE_DLL = $prevEnv }
+        if (Test-Path -LiteralPath $tmpEngineDll) { Remove-Item -LiteralPath $tmpEngineDll -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Get-FileSha256Lower {
     param([Parameter(Mandatory = $true)][string]$LiteralPath)
     return (Get-FileHash -LiteralPath $LiteralPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -516,12 +660,50 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             }
 
             $foundLiteExe = $false
+            $inspectedEngineFromBundle = $false
             foreach ($entry in $entries) {
                 $fullName = $entry.FullName.Replace('\', '/')
                 $leafName = [System.IO.Path]::GetFileName($fullName)
 
                 if ($leafName -ieq "SyrgridLite.exe") {
                     $foundLiteExe = $true
+                }
+                if ($leafName -imatch '\.exe$') {
+                    $exeStream = $entry.Open()
+                    $exeMs = New-Object System.IO.MemoryStream
+                    try {
+                        $exeStream.CopyTo($exeMs)
+                        $exeBytes = $exeMs.ToArray()
+                    } finally {
+                        $exeMs.Dispose()
+                        $exeStream.Dispose()
+                    }
+                    $bundleAudit = Get-DotNetSingleFileBundleAudit -ExeBytes $exeBytes
+                    if ($bundleAudit.bundleFound) {
+                        foreach ($fe in $bundleAudit.forbiddenEntries) {
+                            $violations.Add("Forbidden single-file bundled entry inside '$fullName': '$fe'")
+                        }
+                        if ($null -eq $bundleAudit.engineDllBytes) {
+                            if ($leafName -ieq "SyrgridLite.exe") {
+                                $violations.Add("CoreForge.Engine.dll was not extracted from '$fullName' single-file bundle: $($bundleAudit.engineDllError)")
+                            }
+                        } else {
+                            $resAudit = Test-EngineDllBytesZeroPawnIo -DllBytes $bundleAudit.engineDllBytes -Label $fullName
+                            $LiteAuditReport.singleFileBundleAudit = [ordered]@{
+                                fileCount             = $bundleAudit.fileCount
+                                engineDllBytes        = $bundleAudit.engineDllBytes.Length
+                                manifestResourceCount = $resAudit.resourceCount
+                                zeroPawnIoResources   = $resAudit.ok
+                            }
+                            if (-not $resAudit.ok) {
+                                $violations.Add($resAudit.error)
+                            } else {
+                                $inspectedEngineFromBundle = $true
+                            }
+                        }
+                    } elseif ($leafName -ieq "SyrgridLite.exe") {
+                        $violations.Add("Failed to locate .NET single-file bundle inside '$fullName': $($bundleAudit.engineDllError)")
+                    }
                 }
 
                 if ($fullName -imatch '(^|/)worker(/|$)' -or $fullName -imatch '(^|/)wwwroot(/|$)') {
@@ -554,10 +736,29 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                 if ($leafName -ieq 'os-catalog.json') {
                     $violations.Add("Forbidden os-catalog.json in Lite ZIP: '$fullName'")
                 }
+                if ($leafName -ieq 'CoreForge.Engine.dll') {
+                    $inStream = $entry.Open()
+                    $dllMs = New-Object System.IO.MemoryStream
+                    try {
+                        $inStream.CopyTo($dllMs)
+                        $looseDllBytes = $dllMs.ToArray()
+                    } finally {
+                        $dllMs.Dispose()
+                        $inStream.Dispose()
+                    }
+                    $looseResAudit = Test-EngineDllBytesZeroPawnIo -DllBytes $looseDllBytes -Label $fullName
+                    if (-not $looseResAudit.ok) {
+                        $violations.Add($looseResAudit.error)
+                    } else {
+                        $inspectedEngineFromBundle = $true
+                    }
+                }
             }
 
             if (-not $foundLiteExe) {
                 $violations.Add("Expected SyrgridLite.exe was not found inside SyrgridLite-Portable-win-x64.zip.")
+            } elseif (-not $inspectedEngineFromBundle) {
+                $violations.Add("CoreForge.Engine.dll inside SyrgridLite.exe could not be verified at the binary manifest-resource level.")
             }
 
             # Inspect build-provenance.json inside Lite ZIP in memory if present
