@@ -175,9 +175,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 | 发行资产 | 文件名 | 大小 | 下载直链（v1.7.2） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.65 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/Syrgrid-Setup-win-x64.exe) | `6e17ab18baa91b0d838e492ddb59ecf20079ba23c74a333ca54ae16013c45b67` |
-| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.00 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/Syrgrid-Portable-win-x64.zip) | `e3e3f22c99477e8a52bc7542c23afd5c2339974bb8e9696d38527049ce2e85a0` |
-| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `75.24 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/SyrgridLite-Portable-win-x64.zip) | `2161778a4b1157fd0fa66db252976881c682f6d074ee82af76c886700073625e` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.65 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/Syrgrid-Setup-win-x64.exe) | `68522b1ac5649b8180f6f42a2bff627c748a692e202a8a4540d940f469826f46` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.00 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/Syrgrid-Portable-win-x64.zip) | `56e298a91a2e8921d8ad335dded508c2edbe43cc7a4c8e3ca928046bbf451b7c` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.30 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.7.2/SyrgridLite-Portable-win-x64.zip) | `b1a6ddd3769e50830ca2fcf311107a375e93ee398ab54e125661cab2ef88aa06` |
 
 下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 
