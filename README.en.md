@@ -176,9 +176,9 @@ All official release packages and `SHA256SUMS.txt` are published on [GitHub Rele
 
 | Release Asset | File Name | Size | Direct Download (v1.8.1) | SHA-256 Checksum |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.97 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Setup-win-x64.exe) | `95b47576d36bcf8b04eff3738da8d79e1a1291c85899bc8e59af7c29af712190` |
-| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `113.32 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Portable-win-x64.zip) | `4a7a065bffc8f966bd1063d294d9007a0c19c3edcbe017a3fb0246725dae003f` |
-| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `72.55 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/SyrgridLite-Portable-win-x64.zip) | `4354abca093972396beda357d41556dccde80c3c2afd3580f41e89fd106209d2` |
+| **Syrgrid Pro Installer (Full Workbench)** | `Syrgrid-Setup-win-x64.exe` | `185.98 MB` | [Download Setup](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Setup-win-x64.exe) | `c86b317015fbff8ca3de2f9ef92add17167318045c06d9e88e8e85be72141760` |
+| **Syrgrid Pro Portable (Full Workbench)** | `Syrgrid-Portable-win-x64.zip` | `113.33 MB` | [Download Pro ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Portable-win-x64.zip) | `ba9bb2cda8e8d84472746866d4b6d14d78630fbf782c08adf74a7b5fd8e6bd69` |
+| **Syrgrid Lite (Zero-Driver Mainstream)** | `SyrgridLite-Portable-win-x64.zip` | `72.55 MB` | [Download Lite ZIP](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/SyrgridLite-Portable-win-x64.zip) | `2bf47d1ddd863d281d04d90d22bcc5312fe5048e8cc3ee9a93c9d881958ffe06` |
 
 Verify `SHA-256` checksums, zero-driver Lite archive hygiene, and the absence of vulnerable third-party kernel drivers in Windows PowerShell before running:
 
