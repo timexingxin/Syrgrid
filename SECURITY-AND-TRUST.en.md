@@ -1,14 +1,14 @@
 <p><kbd><a href="./README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./SECURITY-AND-TRUST.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid (v1.7.2) Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
+# Syrgrid (v1.8.3) Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
 
-This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio `v1.7.2`) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, and current Authenticode signing posture.
+This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio `v1.8.3`) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, current Authenticode signing posture, and MIT-licensed open verification tools.
 
 ---
 
 ## 1. Dual-Edition Security Boundary Comparison: Syrgrid Lite (Zero Kernel Driver) vs. Syrgrid Pro (Signed PawnIO)
 
-To serve mainstream competitive players who demand **zero kernel drivers, zero startup elevation, and maximum anticheat compatibility** while giving hardware enthusiasts full low-level silicon and OS control, Syrgrid ships **two physically isolated standalone editions** (both natively supporting built-in Simplified Chinese / English UI switching):
+To serve mainstream competitive players who demand **zero kernel drivers, zero startup elevation, and pure user-mode scheduling** while giving hardware enthusiasts full low-level silicon and OS control, Syrgrid ships **two physically isolated standalone editions** (both natively supporting built-in Simplified Chinese / English UI switching):
 
 | Security Dimension | Syrgrid Lite (Zero-Driver Mainstream Edition) | Syrgrid Pro (Full Hardware Enthusiast Edition) |
 |---|---|---|
@@ -65,13 +65,14 @@ Syrgrid Pro reads low-level silicon telemetry, configures CPU/DDR5 hardware para
    - Saves a timestamped `"gpu-oc"` pre-write snapshot before every apply; startup auto-apply is guarded by `StartupGpuGuard`'s **45-second boot TDR observation circuit breaker** (skipping hardware writes automatically on next boot if an unclean reset or `nvlddmkm` TDR occurs within 45 seconds); custom fan curves enforce a mandatory `>= 85°C -> 100%` hardware thermal ceiling and hand fan control back to GPU VBIOS automatically upon exit or reset.
    - Syrgrid Lite physically excludes and server-side blocks all `gpu.oc.*` endpoints and `StartupGpuGuard`.
 4. **Windows Registry &amp; System Configuration**:
-   - **Game Core Scheduling**: **Zero DLL injection, zero DirectX/Vulkan hooking, and zero game process memory reads/writes**. Uses documented Win32/NT scheduling APIs (`SetProcessDefaultCpuSets`, `SetThreadIdealProcessorEx`, `SetPriorityClass`, etc.) plus optional backup-tracked `HKLM\...\Image File Execution Options\<Game>\PerfOptions` entries (restored cleanly from snapshot on disable or uninstall).
+   - **Game Core Scheduling**: **Zero DLL injection, zero DirectX/Vulkan hooking, and zero game process memory reads/writes**. Uses documented Win32/NT scheduling APIs (`SetProcessDefaultCpuSets`, `SetThreadIdealProcessorEx`, `SetPriorityClass`, etc.) plus optional backup-tracked `HKLM\...\Image File Execution Options\<Game>\PerfOptions` entries (restored cleanly from snapshot on disable or uninstall). **Anti-Cheat Disclosure**: Syrgrid is not endorsed or certified by any anti-cheat vendor (ACE, Vanguard, EAC, BattlEye); compatibility is subject to each publisher's current policy and used strictly at the user's own risk.
    - **OS Kernel Tuning**: Every change requires a DryRun diff preview and writes a timestamped JSON pre-write snapshot under `%LOCALAPPDATA%\CoreForgeStudio\snapshots\` (or `%LOCALAPPDATA%\SyrgridLite\snapshots\`) for one-click rollback.
    - **Scheduled Tasks**: Registered under `\CoreForgeStudio\` or `\SyrgridLite\` solely when the user enables autostart or runs cross-reboot Auto-OC validation; cleaned up completely during uninstallation.
-5. **OS Reinstall &amp; Driver Continuity Workbench (Pro only)**:
-   - **Two-Phase Physical Partition Isolation &amp; Confirmation Gates**: Enumerates physical disks/partitions and automatically blocks external USB drives, partitions `< 32 GB`, and locked BitLocker volumes; forces OS images, exported drivers, and staging payloads onto a non-target NTFS partition (`<CacheDrive>:\SyrgridOSWorkspace`) separate from the target OS partition.
-   - **Lossless Staging &amp; One-Click Rollback**: Phase 1 backs up `EasyRC.INI` to `EasyRC.INI.syrgrid.bak` before staging, enabling one-click cancellation that removes all Syrgrid-staged `bin\AddDrive\DrvX64` INF folders and `$OEM$` unattend scripts; Phase 2 (`EasyRCV3.exe`) requires checking an explicit format warning and typing the target partition phrase (such as `FORMAT C:`).
-   - **Driver Export &amp; Streaming Checksum Verification**: Invokes built-in Windows `pnputil.exe`, `netsh.exe`, and `dism.exe` via parameterized `ArgumentList` calls (zero shell string concatenation); supports HTTP `Range` resumption and streaming `SHA-256` verification, deleting quarantined partial downloads automatically on hash mismatch.
+5. **BYO-ISO OS Reinstall Staging &amp; Driver Continuity Workbench (Pro only)**:
+   - **Official BYO-ISO Policy (Zero Modded OS Images / Zero Public KMS)**: Syrgrid **never hosts, bundles, redistributes, or vouches for third-party modified Windows images**; it ships only unmodified Microsoft official guidance slots and user-supplied local `.iso/.wim/.esd` import. Windows licensing inspection is strictly read-only via Windows SLC with a link to official Windows Activation Settings (zero bundled public KMS servers).
+   - **Two-Phase Physical Partition Isolation &amp; Confirmation Gates**: Enumerates physical disks/partitions and automatically blocks external USB drives, partitions `< 32 GB`, and locked BitLocker volumes; forces local images, exported drivers, and staging payloads onto a non-target NTFS partition (`<CacheDrive>:\SyrgridOSWorkspace`) separate from the target OS partition.
+   - **Lossless Staging &amp; One-Click Rollback**: Phase 1 backs up `EasyRC.INI` to `EasyRC.INI.syrgrid.bak` before staging, enabling one-click cancellation that removes all Syrgrid-staged `bin\AddDrive\DrvX64` INF folders and `$OEM$` unattend scripts; Phase 2 requires checking an explicit format warning and typing the target partition phrase (such as `FORMAT C:`).
+   - **Driver Export &amp; HTTPS Streaming Verification**: Invokes built-in Windows `pnputil.exe`, `netsh.exe`, and `dism.exe` via parameterized `ArgumentList` calls (zero shell string concatenation); custom download URLs enforce **HTTPS-only** (`http://` rejected) with per-hop anti-SSRF DNS checks and streaming `SHA-256` verification when configured, automatically deleting mismatched partial files.
 
 ---
 
@@ -80,7 +81,9 @@ Syrgrid Pro reads low-level silicon telemetry, configures CPU/DDR5 hardware para
 Syrgrid contains **zero telemetry analytics, zero background usage beacons, zero automatic crash-dump uploads, and zero user-tracking SDKs**. Outbound HTTPS requests occur exclusively in three user-transparent scenarios:
 
 1. **Update Checks**: Queries `https://api.github.com/repos/timexingxin/Syrgrid/releases/latest` (startup checks can be disabled under *Settings -> Software Update*).
-2. **In-App Update &amp; OS Image Downloads**: Restricted to official GitHub Releases domains or allowlisted HTTPS mirrors; **automatic unverified HTTP redirects are disabled**, validating every redirect hop against the HTTPS domain allowlist; mirror downloads enforce **mandatory 64-hex SHA-256 verification** (plus `SYRGM1` signed manifest &amp; anti-SSRF private/loopback DNS blocking); elevated update staging scripts are written only to administrator-ACL-protected `%PROGRAMDATA%\CoreForgeStudio\Updates\`.
+2. **In-App Updates &amp; User-Initiated Custom HTTPS Downloads**:
+   - **In-App Updates**: Restricted strictly to official GitHub Releases domains; automatic redirects are disabled with per-hop HTTPS allowlist validation, mandatory 64-hex `SHA-256` checks (`SYRGM1` signed manifest + signature continuity guard), and elevated staging under admin-only `%PROGRAMDATA%\CoreForgeStudio\Updates\`.
+   - **User-Configured BYO-ISO URLs** (triggered only when a user explicitly configures a custom URL): Enforces **HTTPS-only** (`http://` rejected), disables blind redirects, validates every hop against private/loopback/IMDS SSRF blocks, and verifies streaming `SHA-256` whenever a hash is configured.
 3. **WebView2 Missing-Runtime Fallback**: If the embedded bootstrapper is unavailable on a stripped OS, fetches strictly from Microsoft's official `https://go.microsoft.com/fwlink/p/?LinkId=2124703` endpoint and verifies a valid `Microsoft Corporation` `WinVerifyTrust` signature before execution.
 
 In a completely air-gapped / firewall-blocked offline environment, 100% of Syrgrid's local monitoring, core scheduling, OS tuning, benchmarking, and overclocking features operate normally.
@@ -97,25 +100,21 @@ We recognize a fundamental security truth: **"Closed-source binaries + administr
 
 ---
 
-## 7. Independent User Verification Guide (PowerShell)
+## 7. Independent User Verification Guide (MIT-Licensed Zero-Load Static PE Auditor)
 
-After downloading any release package, you can verify every claim below in Windows PowerShell **before running the executable**:
+After downloading any release package, you can independently audit it **without running the executable, writing temp DLLs, or calling `Assembly.Load`**:
 
 ```powershell
-# 1. Verify release package hashes against SHA256SUMS.txt (or run .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .)
-Get-FileHash -Algorithm SHA256 .\SyrgridLite-Portable-win-x64.zip, .\Syrgrid-Setup-win-x64.exe, .\Syrgrid-Portable-win-x64.zip -ErrorAction SilentlyContinue
+# 1. Run pure in-memory content-level PE / Bundle / ManifestResource / P/Invoke static verifier (fail-closed, traversal-safe, rename-proof)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 
-# 2. Inspect Authenticode signature status (reports Valid once signed with OV/EV or Azure Trusted Signing)
+# 2. Inspect the open declarative Lite tweaks manifest (open-specs/lite-safe-tweaks-manifest.json) and THIRD-PARTY-NOTICES.md
+
+# 3. Inspect Authenticode signature status (reports Valid once signed with OV/EV or Azure Trusted Signing)
 Get-AuthenticodeSignature .\SyrgridLite.exe, .\CoreForge.Host.exe, .\worker\CoreForge.HardwareWorker.exe -ErrorAction SilentlyContinue
-
-# 3. Confirm Syrgrid Lite contains zero kernel drivers and zero HardwareWorker binaries (must return 0 matches)
-Get-ChildItem -Recurse -File | Where-Object { $_.Name -match 'HardwareWorker|PawnIO|WinRing0|RTCore64|IntelMSR|RyzenSMU' }
 
 # 4. Verify the official digital signature on PawnIO (installed on demand by Syrgrid Pro only)
 Get-AuthenticodeSignature "C:\Program Files\PawnIO\PawnIOLib.dll" -ErrorAction SilentlyContinue
-
-# 5. Confirm zero vulnerable WinRing0 or RTCore64 services are registered on your PC
-Get-Service -Name "WinRing0_1_2_0", "RTCore64" -ErrorAction SilentlyContinue
 ```
 
-You may also submit the installer or portable archive hashes to VirusTotal for multi-engine cross-checking before first launch, and block outbound network access for `SyrgridLite.exe` / `CoreForge.Host.exe` in Windows Defender Firewall to verify offline operation independently.
+You may also submit the installer or portable archive hashes to VirusTotal for multi-engine cross-checking before first launch, and block outbound network access for `SyrgridLite.exe` / `CoreForge.Host.exe` in Windows Defender Firewall to verify offline operation independently. See `LICENSE` for full terms and hardware disclaimers.

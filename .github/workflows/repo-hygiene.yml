@@ -1,0 +1,126 @@
+name: Repository Hygiene & Trust Script Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify zero leaked source/internal files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = git ls-files
+          $forbiddenPatterns = @(
+            '^src/', '^tests/', '^installer/', '^\.cursor/',
+            '(^|/)AGENTS\.md$', '(^|/)CLAUDE\.md$',
+            '\.cs$', '\.csproj$', '\.sln$', '\.pdb$', '\.map$', '\.pfx$', '\.snk$'
+          )
+          $leaks = @()
+          foreach ($f in $files) {
+            foreach ($pat in $forbiddenPatterns) {
+              if ($f -match $pat) { $leaks += $f; break }
+            }
+          }
+          if ($leaks.Count -gt 0) {
+            throw "Forbidden internal files detected in public repository: $($leaks -join ', ')"
+          }
+          Write-Host "Zero forbidden paths across $($files.Count) tracked files."
+
+      - name: Verify required legal, trust & Plan-C files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $required = @(
+            'LICENSE',
+            'THIRD-PARTY-NOTICES.md',
+            'README.md',
+            'README.en.md',
+            'SECURITY-AND-TRUST.md',
+            'SECURITY-AND-TRUST.en.md',
+            'tools/Verify-SyrgridTrust.ps1',
+            'open-specs/README.md',
+            'open-specs/lite-safe-tweaks-manifest.json'
+          )
+          foreach ($r in $required) {
+            if (-not (Test-Path -LiteralPath $r)) { throw "Missing required file: $r" }
+          }
+          $manifest = Get-Content -LiteralPath 'open-specs/lite-safe-tweaks-manifest.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($manifest.summary.liteAllowedCount -ne $manifest.liteAllowedTweaks.Count) {
+            throw "Manifest count mismatch: summary.liteAllowedCount=$($manifest.summary.liteAllowedCount) vs array=$($manifest.liteAllowedTweaks.Count)"
+          }
+          if ($manifest.summary.permanentlyForbiddenOrHighRiskBlockedInLiteCount -ne $manifest.forbiddenOrHighRiskItems.Count) {
+            throw "Manifest excluded count mismatch"
+          }
+          Write-Host "Manifest OK: total=$($manifest.summary.totalCatalogItems), liteAllowed=$($manifest.summary.liteAllowedCount), excluded=$($manifest.summary.permanentlyForbiddenOrHighRiskBlockedInLiteCount)."
+
+      - name: Verify bilingual README hash parity, links & compliance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zh = Get-Content -LiteralPath 'README.md' -Raw -Encoding UTF8
+          $en = Get-Content -LiteralPath 'README.en.md' -Raw -Encoding UTF8
+
+          $zhHashes = ([regex]::Matches($zh, '\b[0-9a-f]{64}\b') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+          $enHashes = ([regex]::Matches($en, '\b[0-9a-f]{64}\b') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+          if (($zhHashes -join ',') -ne ($enHashes -join ',')) {
+            throw "SHA-256 hash set differs between README.md and README.en.md.`nZH: $($zhHashes -join ', ')`nEN: $($enHashes -join ', ')"
+          }
+          if ($zhHashes.Count -lt 3) {
+            throw "Expected at least 3 SHA-256 digests in READMEs, found $($zhHashes.Count)."
+          }
+
+          $forbiddenTerms = @('kms\.03k\.org', 'kms\.loli\.best', 'kms\.cangshui\.net', 'kms8\.msguides\.com', '千恋', 'QLWH', 'DunOS', 'ApexOS', '\bXOS\b')
+          foreach ($doc in @('README.md', 'README.en.md', 'SECURITY-AND-TRUST.md', 'SECURITY-AND-TRUST.en.md')) {
+            $txt = Get-Content -LiteralPath $doc -Raw -Encoding UTF8
+            foreach ($term in $forbiddenTerms) {
+              if ($txt -match $term) { throw "Forbidden compliance term '$term' found in $doc" }
+            }
+          }
+
+          foreach ($doc in @('README.md', 'README.en.md')) {
+            $txt = Get-Content -LiteralPath $doc -Raw -Encoding UTF8
+            $refs = [regex]::Matches($txt, '(?:src="|srcset="|\]\()([^"()\r\n#]+)') |
+              ForEach-Object { $_.Groups[1].Value.Trim() } |
+              Where-Object { $_ -and $_ -notmatch '^(https?://|mailto:)' } |
+              Sort-Object -Unique
+            foreach ($ref in $refs) {
+              $norm = $ref -replace '^\./', ''
+              if (-not (Test-Path -LiteralPath $norm)) {
+                throw "Broken relative link/asset in ${doc}: $ref"
+              }
+            }
+          }
+          Write-Host "Bilingual README parity ($($zhHashes.Count) aligned SHA-256 digests), compliance scan, and all relative links PASSED."
+
+      - name: Parse Verify-SyrgridTrust.ps1 static PE auditor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tokens = $null
+          $errors = $null
+          $scriptPath = (Resolve-Path 'tools/Verify-SyrgridTrust.ps1').Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $msg = ($errors | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }) -join "`n"
+            throw "PowerShell syntax errors in Verify-SyrgridTrust.ps1:`n$msg"
+          }
+          $src = Get-Content -LiteralPath $scriptPath -Raw -Encoding UTF8
+          if ($src -match 'Assembly\]::Load(?:From|File|WithPartialName)?\(|Assembly\.Load(?:From|File)?\(|ReflectionOnlyLoad(?:From)?\(') {
+            throw "Forbidden Assembly.Load invocation detected in Verify-SyrgridTrust.ps1"
+          }
+          if ($src -notmatch 'IMAGE_SUBSYSTEM_NATIVE|Subsystem\s*==\s*1') {
+            throw "Expected content-level PE Subsystem==1 native driver check in Verify-SyrgridTrust.ps1"
+          }
+          Write-Host "Verify-SyrgridTrust.ps1 AST parse and zero-Assembly.Load static check PASSED."

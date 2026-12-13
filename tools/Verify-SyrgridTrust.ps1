@@ -1,16 +1,20 @@
-<#
+﻿<#
 .SYNOPSIS
-    Standalone, open-auditable release artifact, zero-driver, host hygiene, and PresentMon A-B-A benchmark proof verifier for Syrgrid (CoreForge Studio).
+    Standalone, MIT-licensed, strictly read-only release artifact, content-level PE/metadata zero-driver, host hygiene, and PresentMon A-B-A benchmark integrity verifier for Syrgrid (CoreForge Studio).
 
 .DESCRIPTION
-    Performs strictly read-only verification checks with zero system modifications.
-    Compatible with Windows PowerShell 5.1 and PowerShell 7+.
+    Performs strictly read-only, zero-disk-write, zero-Assembly.Load verification checks.
+    Compatible with Windows PowerShell 5.1 (.NET Framework 4.8) and PowerShell 7+ (.NET 8+).
 
     Checks performed:
-      1. Release Artifact & SHA256SUMS.txt Integrity + Honest Authenticode Status
-      2. Syrgrid Lite Physical Zero-Driver ZIP Audit (in-memory read-only inspection)
-      3. Host Machine Legacy Vulnerable-Driver Absence Check (WinRing0 / RTCore64 / InpOutx64)
-      4. Optional PresentMon A-B-A Benchmark Proof (.proof.json) & Raw CSV SHA-256 Chain Verification
+      1. Release Artifact & SHA256SUMS.txt Integrity (with strict path-traversal rejection),
+         Honest Authenticode Status, and Fail-Closed Pro HardwareWorker Pin Cross-Check
+      2. Syrgrid Lite Content-Level Zero-Driver & Zero-Injection Audit (pure in-memory PE header,
+         .NET Single-File Bundle extraction, ECMA-335 ManifestResource byte scan, and P/Invoke ImplMap
+         audit — cannot be bypassed by renaming files or embedded resources; zero temp files, zero CLR load)
+      3. Host Machine Legacy Vulnerable-Driver Service Check (read-only; conservative path attribution)
+      4. Optional PresentMon A-B-A Benchmark Proof (.proof.json) & Raw CSV SHA-256 Integrity Verification
+         (unkeyed integrity digest verifying report-to-CSV consistency)
 
 .PARAMETER ArtifactsDir
     Path to the directory containing release artifacts and SHA256SUMS.txt (defaults to "artifacts").
@@ -44,9 +48,717 @@ try {
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
+# ==============================================================================
+# Pure In-Memory Static PE / .NET Single-File Bundle / ECMA-335 Metadata Auditor
+# Zero temp files written to disk; ZERO Assembly.Load / CLR execution of audited files.
+# ==============================================================================
+$StaticPeAuditorSource = @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace SyrgridTrustAudit
+{
+    public sealed class EmbeddedResourceInfo
+    {
+        public string Name;
+        public int ByteLength;
+        public bool IsPe;
+        public ushort PeSubsystem;
+        public string Sha256;
+        public string[] NativeImportDlls;
+        public bool HasKernelDriverImports;
+    }
+
+    public sealed class PeInspectionResult
+    {
+        public bool IsPe;
+        public bool IsPe64;
+        public ushort Subsystem;
+        public bool IsManaged;
+        public string[] NativeImportDlls;
+        public string[] NativeImportFunctions;
+        public string[] PInvokeModules;
+        public string[] PInvokeFunctions;
+        public EmbeddedResourceInfo[] EmbeddedResources;
+        public bool HasKernelDriverImports;
+        public string ParseError;
+    }
+
+    public sealed class BundleEntryInfo
+    {
+        public string RelativePath;
+        public long UncompressedSize;
+        public PeInspectionResult Pe;
+        public string Error;
+    }
+
+    public sealed class BundleAuditResult
+    {
+        public bool BundleFound;
+        public uint MajorVersion;
+        public uint MinorVersion;
+        public int FileCount;
+        public BundleEntryInfo[] Entries;
+        public bool FoundCoreForgeEngine;
+        public bool FoundCoreForgeHost;
+        public bool HostContainsWorkerPin;
+        public string Error;
+    }
+
+    public static class StaticPeAuditor
+    {
+        private static readonly HashSet<string> KernelDriverDlls = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ntoskrnl.exe", "hal.dll", "ndis.sys", "fltmgr.sys", "wdfldr.sys", "wdflib.sys", "classpnp.sys", "netio.sys", "fwpkclnt.sys"
+        };
+
+        private static readonly byte[] SingleFileBundleSig = new byte[]
+        {
+            0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38,
+            0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32,
+            0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18,
+            0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae
+        };
+
+        private struct SectionHeader
+        {
+            public uint VirtualSize;
+            public uint VirtualAddress;
+            public uint SizeOfRawData;
+            public uint PointerToRawData;
+        }
+
+        private static string ComputeSha256Hex(byte[] data, int offset, int count)
+        {
+            using (var sha = SHA256.Create())
+            {
+                var hash = sha.ComputeHash(data, offset, count);
+                var sb = new StringBuilder(64);
+                for (int i = 0; i < hash.Length; i++) sb.Append(hash[i].ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        private static ushort ReadU16(byte[] b, int off)
+        {
+            if (off < 0 || off + 2 > b.Length) return 0;
+            return (ushort)(b[off] | (b[off + 1] << 8));
+        }
+
+        private static uint ReadU32(byte[] b, int off)
+        {
+            if (off < 0 || off + 4 > b.Length) return 0;
+            return (uint)(b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24));
+        }
+
+        private static ulong ReadU64(byte[] b, int off)
+        {
+            if (off < 0 || off + 8 > b.Length) return 0;
+            uint lo = ReadU32(b, off);
+            uint hi = ReadU32(b, off + 4);
+            return ((ulong)hi << 32) | lo;
+        }
+
+        private static int RvaToOffset(uint rva, SectionHeader[] sections)
+        {
+            if (rva == 0) return -1;
+            for (int i = 0; i < sections.Length; i++)
+            {
+                uint size = Math.Max(sections[i].VirtualSize, sections[i].SizeOfRawData);
+                if (rva >= sections[i].VirtualAddress && rva < sections[i].VirtualAddress + size)
+                {
+                    long off = (long)sections[i].PointerToRawData + (rva - sections[i].VirtualAddress);
+                    if (off >= 0 && off <= int.MaxValue) return (int)off;
+                }
+            }
+            return -1;
+        }
+
+        private static string ReadAsciiZ(byte[] b, int off, int maxLen)
+        {
+            if (off < 0 || off >= b.Length) return string.Empty;
+            int end = off;
+            int limit = Math.Min(b.Length, off + maxLen);
+            while (end < limit && b[end] != 0) end++;
+            return Encoding.ASCII.GetString(b, off, end - off);
+        }
+
+        private static string ReadUtf8Z(byte[] b, int off, int maxEnd)
+        {
+            if (off < 0 || off >= b.Length || off >= maxEnd) return string.Empty;
+            int end = off;
+            int limit = Math.Min(b.Length, maxEnd);
+            while (end < limit && b[end] != 0) end++;
+            return Encoding.UTF8.GetString(b, off, end - off);
+        }
+
+        public static PeInspectionResult InspectPe(byte[] data, bool inspectResources)
+        {
+            var result = new PeInspectionResult
+            {
+                NativeImportDlls = new string[0],
+                NativeImportFunctions = new string[0],
+                PInvokeModules = new string[0],
+                PInvokeFunctions = new string[0],
+                EmbeddedResources = new EmbeddedResourceInfo[0]
+            };
+
+            if (data == null || data.Length < 64) return result;
+            if (data[0] != 0x4D || data[1] != 0x5A) return result; // MZ
+
+            uint peOffU = ReadU32(data, 0x3C);
+            if (peOffU > (uint)(data.Length - 24)) return result;
+            int peOff = (int)peOffU;
+            if (data[peOff] != 0x50 || data[peOff + 1] != 0x45 || data[peOff + 2] != 0 || data[peOff + 3] != 0)
+                return result; // PE\0\0
+
+            result.IsPe = true;
+            try
+            {
+                ushort numSections = ReadU16(data, peOff + 6);
+                ushort optSize = ReadU16(data, peOff + 20);
+                int optOff = peOff + 24;
+                if (optOff + optSize > data.Length || optSize < 0x60)
+                {
+                    result.ParseError = "Truncated PE optional header";
+                    return result;
+                }
+
+                ushort magic = ReadU16(data, optOff);
+                bool is64 = (magic == 0x20B);
+                if (magic != 0x10B && magic != 0x20B)
+                {
+                    result.ParseError = "Unknown PE optional header magic";
+                    return result;
+                }
+                result.IsPe64 = is64;
+                result.Subsystem = ReadU16(data, optOff + 0x44);
+
+                int ddOff = optOff + (is64 ? 0x70 : 0x60);
+                uint numDd = ReadU32(data, ddOff - 4);
+                if (numDd > 16) numDd = 16;
+
+                int secOff = optOff + optSize;
+                if (secOff + numSections * 40 > data.Length)
+                {
+                    result.ParseError = "Truncated PE section table";
+                    return result;
+                }
+                var sections = new SectionHeader[numSections];
+                for (int i = 0; i < numSections; i++)
+                {
+                    int s = secOff + i * 40;
+                    sections[i] = new SectionHeader
+                    {
+                        VirtualSize = ReadU32(data, s + 8),
+                        VirtualAddress = ReadU32(data, s + 12),
+                        SizeOfRawData = ReadU32(data, s + 16),
+                        PointerToRawData = ReadU32(data, s + 20)
+                    };
+                }
+
+                // 1. Native Import Directory (DataDirectory[1])
+                var importDlls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var importFuncs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (numDd > 1 && ddOff + 16 <= optOff + optSize)
+                {
+                    uint impRva = ReadU32(data, ddOff + 8);
+                    uint impSize = ReadU32(data, ddOff + 12);
+                    int impOff = RvaToOffset(impRva, sections);
+                    if (impRva != 0 && impSize >= 20 && impOff >= 0)
+                    {
+                        for (int pos = impOff; pos + 20 <= data.Length; pos += 20)
+                        {
+                            uint origFirstThunk = ReadU32(data, pos);
+                            uint nameRva = ReadU32(data, pos + 12);
+                            uint firstThunk = ReadU32(data, pos + 16);
+                            if (origFirstThunk == 0 && nameRva == 0 && firstThunk == 0) break;
+
+                            int nameOff = RvaToOffset(nameRva, sections);
+                            string dllName = ReadAsciiZ(data, nameOff, 260);
+                            if (!string.IsNullOrEmpty(dllName))
+                            {
+                                importDlls.Add(dllName);
+                                if (KernelDriverDlls.Contains(dllName)) result.HasKernelDriverImports = true;
+                            }
+
+                            uint thunkRva = origFirstThunk != 0 ? origFirstThunk : firstThunk;
+                            int thunkOff = RvaToOffset(thunkRva, sections);
+                            if (thunkOff >= 0)
+                            {
+                                int step = is64 ? 8 : 4;
+                                for (int t = thunkOff; t + step <= data.Length; t += step)
+                                {
+                                    ulong entry = is64 ? ReadU64(data, t) : ReadU32(data, t);
+                                    if (entry == 0) break;
+                                    bool isOrdinal = is64 ? ((entry & 0x8000000000000000UL) != 0) : ((entry & 0x80000000UL) != 0);
+                                    if (!isOrdinal)
+                                    {
+                                        int hintNameOff = RvaToOffset((uint)(entry & 0x7FFFFFFFUL), sections);
+                                        if (hintNameOff >= 0 && hintNameOff + 2 < data.Length)
+                                        {
+                                            string fn = ReadAsciiZ(data, hintNameOff + 2, 260);
+                                            if (!string.IsNullOrEmpty(fn)) importFuncs.Add(fn);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                result.NativeImportDlls = ToArray(importDlls);
+                result.NativeImportFunctions = ToArray(importFuncs);
+
+                // 2. CLR Runtime Header (DataDirectory[14]) -> ECMA-335 Metadata (#~, #Strings, ModuleRef, ImplMap, ManifestResource)
+                if (numDd > 14 && ddOff + 15 * 8 <= optOff + optSize)
+                {
+                    uint clrRva = ReadU32(data, ddOff + 14 * 8);
+                    uint clrSize = ReadU32(data, ddOff + 14 * 8 + 4);
+                    int clrOff = RvaToOffset(clrRva, sections);
+                    if (clrRva != 0 && clrSize >= 72 && clrOff >= 0 && clrOff + 72 <= data.Length)
+                    {
+                        result.IsManaged = true;
+                        uint mdRva = ReadU32(data, clrOff + 8);
+                        uint mdSize = ReadU32(data, clrOff + 12);
+                        uint resRva = ReadU32(data, clrOff + 24);
+                        uint resSize = ReadU32(data, clrOff + 28);
+                        int mdOff = RvaToOffset(mdRva, sections);
+                        int resOff = RvaToOffset(resRva, sections);
+                        if (mdOff >= 0 && mdSize > 16 && mdOff + (int)mdSize <= data.Length)
+                        {
+                            ParseCliMetadata(data, mdOff, (int)mdSize, resOff, (int)resSize, inspectResources, result);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                result.ParseError = ex.Message;
+            }
+            return result;
+        }
+
+        private static string[] ToArray(HashSet<string> set)
+        {
+            var arr = new string[set.Count];
+            set.CopyTo(arr);
+            Array.Sort(arr, StringComparer.OrdinalIgnoreCase);
+            return arr;
+        }
+
+        private static int CodedIndexSize(uint[] counts, int tagBits, params int[] tables)
+        {
+            uint maxRows = 0;
+            for (int i = 0; i < tables.Length; i++)
+            {
+                int t = tables[i];
+                if (t >= 0 && t < counts.Length && counts[t] > maxRows) maxRows = counts[t];
+            }
+            return (maxRows < (1u << (16 - tagBits))) ? 2 : 4;
+        }
+
+        private static int TableIndexSize(uint[] counts, int table)
+        {
+            return (table >= 0 && table < counts.Length && counts[table] < 65536u) ? 2 : 4;
+        }
+
+        private static void ParseCliMetadata(byte[] data, int mdOff, int mdSize, int resOff, int resSize, bool inspectResources, PeInspectionResult result)
+        {
+            if (ReadU32(data, mdOff) != 0x424A5342u) return; // BSJB
+            uint verLen = ReadU32(data, mdOff + 12);
+            int p = mdOff + 16 + (int)verLen;
+            if (p + 4 > mdOff + mdSize) return;
+            p += 2; // Flags
+            ushort numStreams = ReadU16(data, p);
+            p += 2;
+
+            int tablesOff = -1, tablesSize = 0;
+            int stringsOff = -1, stringsSize = 0;
+
+            for (int i = 0; i < numStreams && p + 8 <= mdOff + mdSize; i++)
+            {
+                uint sOff = ReadU32(data, p);
+                uint sSize = ReadU32(data, p + 4);
+                p += 8;
+                int nameStart = p;
+                while (p < mdOff + mdSize && data[p] != 0) p++;
+                string sName = Encoding.ASCII.GetString(data, nameStart, p - nameStart);
+                p++; // null
+                int pad = (p - mdOff) & 3;
+                if (pad != 0) p += (4 - pad);
+
+                if (sName == "#~" || sName == "#-")
+                {
+                    tablesOff = mdOff + (int)sOff;
+                    tablesSize = (int)sSize;
+                }
+                else if (sName == "#Strings")
+                {
+                    stringsOff = mdOff + (int)sOff;
+                    stringsSize = (int)sSize;
+                }
+            }
+
+            if (tablesOff < 0 || stringsOff < 0 || tablesOff + 24 > data.Length) return;
+
+            byte heapSizes = data[tablesOff + 6];
+            int strIdx = ((heapSizes & 0x01) != 0) ? 4 : 2;
+            int guidIdx = ((heapSizes & 0x02) != 0) ? 4 : 2;
+            int blobIdx = ((heapSizes & 0x04) != 0) ? 4 : 2;
+
+            ulong validMask = ReadU64(data, tablesOff + 8);
+            int tp = tablesOff + 24;
+            uint[] counts = new uint[64];
+            for (int t = 0; t < 64; t++)
+            {
+                if (((validMask >> t) & 1UL) != 0)
+                {
+                    if (tp + 4 > data.Length) return;
+                    counts[t] = ReadU32(data, tp);
+                    tp += 4;
+                }
+            }
+
+            // Compute exact ECMA-335 row sizes for tables 0x00..0x28
+            int ciTypeDefOrRef = CodedIndexSize(counts, 2, 0x02, 0x01, 0x1B);
+            int ciHasConstant = CodedIndexSize(counts, 2, 0x04, 0x08, 0x17);
+            int ciHasCustomAttr = CodedIndexSize(counts, 5, 0x06, 0x04, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x00, 0x0E, 0x17, 0x14, 0x11, 0x1A, 0x1B, 0x20, 0x23, 0x26, 0x27, 0x28, 0x2A, 0x2C, 0x2B);
+            int ciHasFieldMarshal = CodedIndexSize(counts, 1, 0x04, 0x08);
+            int ciHasDeclSecurity = CodedIndexSize(counts, 2, 0x02, 0x06, 0x20);
+            int ciMemberRefParent = CodedIndexSize(counts, 3, 0x02, 0x01, 0x1A, 0x06, 0x1B);
+            int ciHasSemantics = CodedIndexSize(counts, 1, 0x14, 0x17);
+            int ciMethodDefOrRef = CodedIndexSize(counts, 1, 0x06, 0x0A);
+            int ciMemberForwarded = CodedIndexSize(counts, 1, 0x04, 0x06);
+            int ciImplementation = CodedIndexSize(counts, 2, 0x26, 0x23, 0x27);
+            int ciCustomAttrType = CodedIndexSize(counts, 3, 0x06, 0x0A);
+            int ciResolutionScope = CodedIndexSize(counts, 2, 0x00, 0x1A, 0x23, 0x01);
+
+            int[] rowSizes = new int[0x29];
+            rowSizes[0x00] = 2 + strIdx + guidIdx * 3; // Module
+            rowSizes[0x01] = ciResolutionScope + strIdx * 2; // TypeRef
+            rowSizes[0x02] = 4 + strIdx * 2 + ciTypeDefOrRef + TableIndexSize(counts, 0x04) + TableIndexSize(counts, 0x06); // TypeDef
+            rowSizes[0x03] = TableIndexSize(counts, 0x04); // FieldPtr
+            rowSizes[0x04] = 2 + strIdx + blobIdx; // Field
+            rowSizes[0x05] = TableIndexSize(counts, 0x06); // MethodPtr
+            rowSizes[0x06] = 4 + 2 + 2 + strIdx + blobIdx + TableIndexSize(counts, 0x08); // MethodDef
+            rowSizes[0x07] = TableIndexSize(counts, 0x08); // ParamPtr
+            rowSizes[0x08] = 2 + 2 + strIdx; // Param
+            rowSizes[0x09] = TableIndexSize(counts, 0x02) + ciTypeDefOrRef; // InterfaceImpl
+            rowSizes[0x0A] = ciMemberRefParent + strIdx + blobIdx; // MemberRef
+            rowSizes[0x0B] = 2 + ciHasConstant + blobIdx; // Constant
+            rowSizes[0x0C] = ciHasCustomAttr + ciCustomAttrType + blobIdx; // CustomAttribute
+            rowSizes[0x0D] = ciHasFieldMarshal + blobIdx; // FieldMarshal
+            rowSizes[0x0E] = 2 + ciHasDeclSecurity + blobIdx; // DeclSecurity
+            rowSizes[0x0F] = 2 + 4 + TableIndexSize(counts, 0x02); // ClassLayout
+            rowSizes[0x10] = 4 + TableIndexSize(counts, 0x04); // FieldLayout
+            rowSizes[0x11] = blobIdx; // StandAloneSig
+            rowSizes[0x12] = TableIndexSize(counts, 0x02) + TableIndexSize(counts, 0x14); // EventMap
+            rowSizes[0x13] = TableIndexSize(counts, 0x14); // EventPtr
+            rowSizes[0x14] = 2 + strIdx + ciTypeDefOrRef; // Event
+            rowSizes[0x15] = TableIndexSize(counts, 0x02) + TableIndexSize(counts, 0x17); // PropertyMap
+            rowSizes[0x16] = TableIndexSize(counts, 0x17); // PropertyPtr
+            rowSizes[0x17] = 2 + strIdx + blobIdx; // Property
+            rowSizes[0x18] = 2 + TableIndexSize(counts, 0x06) + ciHasSemantics; // MethodSemantics
+            rowSizes[0x19] = TableIndexSize(counts, 0x02) + ciMethodDefOrRef * 2; // MethodImpl
+            rowSizes[0x1A] = strIdx; // ModuleRef
+            rowSizes[0x1B] = blobIdx; // TypeSpec
+            rowSizes[0x1C] = 2 + ciMemberForwarded + strIdx + TableIndexSize(counts, 0x1A); // ImplMap
+            rowSizes[0x1D] = 4 + TableIndexSize(counts, 0x04); // FieldRVA
+            rowSizes[0x1E] = 4 + 4; // ENCLog
+            rowSizes[0x1F] = 4; // ENCMap
+            rowSizes[0x20] = 4 + 2 * 4 + 4 + blobIdx + strIdx * 2; // Assembly
+            rowSizes[0x21] = 4; // AssemblyProcessor
+            rowSizes[0x22] = 12; // AssemblyOS
+            rowSizes[0x23] = 2 * 4 + 4 + blobIdx * 2 + strIdx * 2; // AssemblyRef
+            rowSizes[0x24] = 4 + TableIndexSize(counts, 0x23); // AssemblyRefProcessor
+            rowSizes[0x25] = 12 + TableIndexSize(counts, 0x23); // AssemblyRefOS
+            rowSizes[0x26] = 4 + strIdx + blobIdx; // File
+            rowSizes[0x27] = 4 + 4 + strIdx * 2 + ciImplementation; // ExportedType
+            rowSizes[0x28] = 4 + 4 + strIdx + ciImplementation; // ManifestResource
+
+            int[] tableStart = new int[0x29];
+            int cur = tp;
+            for (int t = 0; t <= 0x28; t++)
+            {
+                tableStart[t] = cur;
+                if (counts[t] > 0)
+                {
+                    long advance = (long)counts[t] * rowSizes[t];
+                    if (cur + advance > tablesOff + tablesSize || cur + advance > data.Length) return;
+                    cur += (int)advance;
+                }
+            }
+
+            int stringsEnd = Math.Min(data.Length, stringsOff + stringsSize);
+            Func<int, string> readStr = (int rowPos) =>
+            {
+                uint idx = (strIdx == 4) ? ReadU32(data, rowPos) : ReadU16(data, rowPos);
+                if (idx == 0) return string.Empty;
+                return ReadUtf8Z(data, stringsOff + (int)idx, stringsEnd);
+            };
+
+            // Read ModuleRef (0x1A) names (1-based)
+            string[] moduleRefs = new string[counts[0x1A] + 1];
+            for (uint i = 1; i <= counts[0x1A]; i++)
+            {
+                int rp = tableStart[0x1A] + (int)((i - 1) * rowSizes[0x1A]);
+                moduleRefs[i] = readStr(rp);
+            }
+
+            // Read ImplMap (0x1C) P/Invoke declarations
+            var pModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var pFuncs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int modRefIdxSize = TableIndexSize(counts, 0x1A);
+            for (uint i = 0; i < counts[0x1C]; i++)
+            {
+                int rp = tableStart[0x1C] + (int)(i * rowSizes[0x1C]);
+                string fnName = readStr(rp + 2 + ciMemberForwarded);
+                int modOff = rp + 2 + ciMemberForwarded + strIdx;
+                uint modIdx = (modRefIdxSize == 4) ? ReadU32(data, modOff) : ReadU16(data, modOff);
+                string modName = (modIdx >= 1 && modIdx < moduleRefs.Length) ? (moduleRefs[modIdx] ?? "") : "";
+                if (!string.IsNullOrEmpty(modName)) pModules.Add(modName);
+                if (!string.IsNullOrEmpty(fnName)) pFuncs.Add(fnName);
+            }
+            result.PInvokeModules = ToArray(pModules);
+            result.PInvokeFunctions = ToArray(pFuncs);
+
+            // Read ManifestResource (0x28)
+            var resList = new List<EmbeddedResourceInfo>();
+            for (uint i = 0; i < counts[0x28]; i++)
+            {
+                int rp = tableStart[0x28] + (int)(i * rowSizes[0x28]);
+                uint offset = ReadU32(data, rp);
+                string rName = readStr(rp + 8);
+                uint impl = (ciImplementation == 4) ? ReadU32(data, rp + 8 + strIdx) : ReadU16(data, rp + 8 + strIdx);
+
+                var info = new EmbeddedResourceInfo
+                {
+                    Name = rName,
+                    ByteLength = 0,
+                    IsPe = false,
+                    PeSubsystem = 0,
+                    Sha256 = "",
+                    NativeImportDlls = new string[0],
+                    HasKernelDriverImports = false
+                };
+
+                if (impl == 0 && resOff >= 0 && resSize > 4 && (long)offset + 4 <= resSize)
+                {
+                    int blobStart = resOff + (int)offset;
+                    if (blobStart >= 0 && blobStart + 4 <= data.Length)
+                    {
+                        uint len = ReadU32(data, blobStart);
+                        int contentStart = blobStart + 4;
+                        if (len <= (uint)(data.Length - contentStart))
+                        {
+                            info.ByteLength = (int)len;
+                            if (inspectResources && len > 0)
+                            {
+                                info.Sha256 = ComputeSha256Hex(data, contentStart, (int)len);
+                                if (len >= 64 && data[contentStart] == 0x4D && data[contentStart + 1] == 0x5A)
+                                {
+                                    byte[] sub = new byte[len];
+                                    Buffer.BlockCopy(data, contentStart, sub, 0, (int)len);
+                                    var subPe = InspectPe(sub, false);
+                                    info.IsPe = subPe.IsPe;
+                                    info.PeSubsystem = subPe.Subsystem;
+                                    info.NativeImportDlls = subPe.NativeImportDlls;
+                                    info.HasKernelDriverImports = subPe.HasKernelDriverImports;
+                                }
+                            }
+                        }
+                    }
+                }
+                resList.Add(info);
+            }
+            result.EmbeddedResources = resList.ToArray();
+        }
+
+        private static bool ContainsAsciiOrUtf16Marker(byte[] buf, string asciiText)
+        {
+            if (buf == null || string.IsNullOrEmpty(asciiText)) return false;
+            byte[] utf8 = Encoding.ASCII.GetBytes(asciiText);
+            if (IndexOfBytes(buf, utf8) >= 0) return true;
+            byte[] utf16 = Encoding.Unicode.GetBytes(asciiText);
+            if (IndexOfBytes(buf, utf16) >= 0) return true;
+            return false;
+        }
+
+        private static int IndexOfBytes(byte[] haystack, byte[] needle)
+        {
+            if (needle.Length == 0 || haystack.Length < needle.Length) return -1;
+            int limit = haystack.Length - needle.Length;
+            byte first = needle[0];
+            for (int i = 0; i <= limit; i++)
+            {
+                if (haystack[i] != first) continue;
+                bool ok = true;
+                for (int j = 1; j < needle.Length; j++)
+                {
+                    if (haystack[i + j] != needle[j]) { ok = false; break; }
+                }
+                if (ok) return i;
+            }
+            return -1;
+        }
+
+        public static BundleAuditResult AuditSingleFileBundle(byte[] exeBytes, string expectedWorkerPinHex)
+        {
+            var res = new BundleAuditResult { Entries = new BundleEntryInfo[0] };
+            if (exeBytes == null || exeBytes.Length < 64)
+            {
+                res.Error = "Executable buffer too small";
+                return res;
+            }
+
+            long bundleOffset = -1;
+            int sigIdx = IndexOfBytes(exeBytes, SingleFileBundleSig);
+            if (sigIdx >= 8)
+            {
+                long cand = BitConverter.ToInt64(exeBytes, sigIdx - 8);
+                if (cand > 0 && cand < exeBytes.Length - 20) bundleOffset = cand;
+            }
+
+            if (bundleOffset <= 0)
+            {
+                res.BundleFound = false;
+                res.Error = "Single-file bundle signature not found";
+                return res;
+            }
+
+            res.BundleFound = true;
+            var entries = new List<BundleEntryInfo>();
+            string pinLower = string.IsNullOrEmpty(expectedWorkerPinHex) ? "" : expectedWorkerPinHex.Trim().ToLowerInvariant();
+            string pinUpper = string.IsNullOrEmpty(expectedWorkerPinHex) ? "" : expectedWorkerPinHex.Trim().ToUpperInvariant();
+
+            using (var ms = new MemoryStream(exeBytes, false))
+            using (var br = new BinaryReader(ms, Encoding.UTF8, true))
+            {
+                ms.Position = bundleOffset;
+                res.MajorVersion = br.ReadUInt32();
+                res.MinorVersion = br.ReadUInt32();
+                res.FileCount = br.ReadInt32();
+                br.ReadString(); // bundle ID
+                if (res.MajorVersion >= 2)
+                {
+                    br.ReadInt64();
+                    br.ReadInt64();
+                    br.ReadInt64();
+                    br.ReadInt64();
+                    br.ReadUInt64();
+                }
+
+                for (int i = 0; i < res.FileCount; i++)
+                {
+                    long offset = br.ReadInt64();
+                    long size = br.ReadInt64();
+                    long compressedSize = (res.MajorVersion >= 6) ? br.ReadInt64() : 0L;
+                    br.ReadByte(); // type
+                    string relPath = br.ReadString();
+                    string leaf = Path.GetFileName(relPath);
+
+                    var entryInfo = new BundleEntryInfo
+                    {
+                        RelativePath = relPath,
+                        UncompressedSize = size
+                    };
+
+                    if (string.Equals(leaf, "CoreForge.Engine.dll", StringComparison.OrdinalIgnoreCase))
+                        res.FoundCoreForgeEngine = true;
+                    if (string.Equals(leaf, "CoreForge.Host.dll", StringComparison.OrdinalIgnoreCase))
+                        res.FoundCoreForgeHost = true;
+
+                    try
+                    {
+                        if (size > 0 && size <= 128L * 1024L * 1024L && offset >= 0)
+                        {
+                            byte[] raw = null;
+                            if (compressedSize > 0)
+                            {
+                                if (offset + compressedSize <= exeBytes.Length)
+                                {
+                                    using (var cmp = new MemoryStream(exeBytes, (int)offset, (int)compressedSize, false))
+                                    using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
+                                    using (var outMs = new MemoryStream((int)size))
+                                    {
+                                        def.CopyTo(outMs);
+                                        raw = outMs.ToArray();
+                                    }
+                                }
+                                else
+                                {
+                                    entryInfo.Error = "Truncated compressed bundle entry";
+                                }
+                            }
+                            else if (offset + size <= exeBytes.Length)
+                            {
+                                raw = new byte[size];
+                                Buffer.BlockCopy(exeBytes, (int)offset, raw, 0, (int)size);
+                            }
+                            else
+                            {
+                                entryInfo.Error = "Truncated uncompressed bundle entry";
+                            }
+
+                            if (raw != null)
+                            {
+                                bool isAppAssembly =
+                                    leaf.StartsWith("CoreForge.", StringComparison.OrdinalIgnoreCase) ||
+                                    leaf.StartsWith("Syrgrid", StringComparison.OrdinalIgnoreCase) ||
+                                    !leaf.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+                                entryInfo.Pe = InspectPe(raw, isAppAssembly);
+
+                                if (!string.IsNullOrEmpty(pinLower) &&
+                                    (string.Equals(leaf, "CoreForge.Host.dll", StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(leaf, "CoreForge.Engine.dll", StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    if (ContainsAsciiOrUtf16Marker(raw, pinLower) || ContainsAsciiOrUtf16Marker(raw, pinUpper))
+                                        res.HostContainsWorkerPin = true;
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        entryInfo.Error = ex.Message;
+                    }
+
+                    entries.Add(entryInfo);
+                }
+            }
+
+            res.Entries = entries.ToArray();
+            return res;
+        }
+    }
+}
+'@
+
+if (-not ("SyrgridTrustAudit.StaticPeAuditor" -as [type])) {
+    Add-Type -TypeDefinition $StaticPeAuditorSource -Language CSharp
+}
+
 $Inv = [System.Globalization.CultureInfo]::InvariantCulture
 $Failures = New-Object System.Collections.Generic.List[string]
 $Warnings = New-Object System.Collections.Generic.List[string]
+
+# Known SHA-256 of official signed MicrosoftEdgeWebview2Setup.exe (ONLY permitted embedded PE inside Lite app assemblies)
+$AllowedWebView2SetupSha256 = "32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4"
+
+# Forbidden game-injection / driver-installation APIs (checked statically in Lite app assemblies' PE imports & P/Invoke ImplMap)
+$ForbiddenLiteApis = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($api in @(
+    "ReadProcessMemory", "WriteProcessMemory", "VirtualAllocEx",
+    "CreateRemoteThread", "CreateRemoteThreadEx",
+    "SetWindowsHookExW", "SetWindowsHookExA",
+    "CreateServiceW", "CreateServiceA",
+    "DeviceIoControl", "NtLoadDriver",
+    "NtReadVirtualMemory", "NtWriteVirtualMemory"
+)) { [void]$ForbiddenLiteApis.Add($api) }
 
 function Get-JsonProp {
     param(
@@ -54,48 +766,29 @@ function Get-JsonProp {
         [Parameter(Mandatory = $true)][string]$Name,
         [Parameter(Mandatory = $false)]$Default = $null
     )
-    if ($null -eq $Object) {
-        return $Default
-    }
+    if ($null -eq $Object) { return $Default }
     $prop = $Object.PSObject.Properties[$Name]
-    if ($null -ne $prop -and $null -ne $prop.Value) {
-        return $prop.Value
-    }
+    if ($null -ne $prop -and $null -ne $prop.Value) { return $prop.Value }
     return $Default
 }
 
 function Test-ValidSha256Hex {
     param([AllowNull()][AllowEmptyString()][string]$Candidate)
-    if ([string]::IsNullOrWhiteSpace($Candidate)) {
-        return $false
-    }
+    if ([string]::IsNullOrWhiteSpace($Candidate)) { return $false }
     $trimmed = $Candidate.Trim()
-    if ($trimmed -notmatch '^[0-9a-fA-F]{64}$') {
-        return $false
-    }
-    if ($trimmed -match '^0{64}$') {
-        return $false
-    }
+    if ($trimmed -notmatch '^[0-9a-fA-F]{64}$') { return $false }
+    if ($trimmed -match '^0{64}$') { return $false }
     return $true
 }
 
 function Test-ConstantTimeHexEquals {
-    param(
-        [AllowNull()][AllowEmptyString()][string]$Left,
-        [AllowNull()][AllowEmptyString()][string]$Right
-    )
-    if ($null -eq $Left -or $null -eq $Right) {
-        return $false
-    }
+    param([AllowNull()][AllowEmptyString()][string]$Left, [AllowNull()][AllowEmptyString()][string]$Right)
+    if ($null -eq $Left -or $null -eq $Right) { return $false }
     $a = [System.Text.Encoding]::ASCII.GetBytes($Left.Trim().ToLowerInvariant())
     $b = [System.Text.Encoding]::ASCII.GetBytes($Right.Trim().ToLowerInvariant())
-    if ($a.Length -ne $b.Length) {
-        return $false
-    }
+    if ($a.Length -ne $b.Length) { return $false }
     $diff = 0
-    for ($i = 0; $i -lt $a.Length; $i++) {
-        $diff = $diff -bor ($a[$i] -bxor $b[$i])
-    }
+    for ($i = 0; $i -lt $a.Length; $i++) { $diff = $diff -bor ($a[$i] -bxor $b[$i]) }
     return ($diff -eq 0)
 }
 
@@ -103,8 +796,7 @@ function Get-BytesSha256Hex {
     param([Parameter(Mandatory = $true)][byte[]]$Bytes)
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
-        $hashBytes = $sha.ComputeHash($Bytes)
-        return ([System.BitConverter]::ToString($hashBytes)).Replace("-", "").ToLowerInvariant()
+        return ([System.BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace("-", "").ToLowerInvariant()
     } finally {
         $sha.Dispose()
     }
@@ -114,154 +806,9 @@ function Get-StreamSha256Hex {
     param([Parameter(Mandatory = $true)][System.IO.Stream]$Stream)
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
-        $hashBytes = $sha.ComputeHash($Stream)
-        return ([System.BitConverter]::ToString($hashBytes)).Replace("-", "").ToLowerInvariant()
+        return ([System.BitConverter]::ToString($sha.ComputeHash($Stream))).Replace("-", "").ToLowerInvariant()
     } finally {
         $sha.Dispose()
-    }
-}
-
-function Get-DotNetSingleFileBundleAudit {
-    param([Parameter(Mandatory = $true)][byte[]]$ExeBytes)
-    $sig = [byte[]]@(0x8b, 0x12, 0x02, 0xb9, 0x6a, 0x61, 0x20, 0x38, 0x72, 0x7b, 0x93, 0x02, 0x14, 0xd7, 0xa0, 0x32, 0x13, 0xf5, 0xb9, 0xe6, 0xef, 0xae, 0x33, 0x18, 0xee, 0x3b, 0x2d, 0xce, 0x24, 0xb3, 0x6a, 0xae)
-    $bundleOffset = -1L
-    $pos = 0
-    $limit = $ExeBytes.Length - $sig.Length
-    while ($pos -le $limit) {
-        $hit = [System.Array]::IndexOf($ExeBytes, $sig[0], $pos, ($limit - $pos + 1))
-        if ($hit -lt 0) { break }
-        $match = $true
-        for ($j = 1; $j -lt $sig.Length; $j++) {
-            if ($ExeBytes[$hit + $j] -ne $sig[$j]) { $match = $false; break }
-        }
-        if ($match -and $hit -ge 8) {
-            $cand = [System.BitConverter]::ToInt64($ExeBytes, $hit - 8)
-            if ($cand -gt 0 -and $cand -lt ($ExeBytes.Length - 20)) {
-                $bundleOffset = $cand
-                break
-            }
-        }
-        $pos = $hit + 1
-    }
-    if ($bundleOffset -le 0) {
-        return [ordered]@{ bundleFound = $false; fileCount = 0; forbiddenEntries = @(); engineDllBytes = $null; engineDllError = "Bundle signature/offset not found" }
-    }
-
-    $bundleForbiddenPatterns = @("*HardwareWorker*", "*PawnIO*", "*WinRing0*", "RTCore64*", "*.sys", "EasyRCV3*", "IntelMSR*", "RyzenSMU*", "AMDFamily17*", "smu-co-table*", "os-catalog.json", "*.pdb", "*.map")
-    $forbiddenHits = New-Object System.Collections.Generic.List[string]
-    [byte[]]$engineDllBytes = $null
-    $engineDllError = $null
-
-    $ms = New-Object System.IO.MemoryStream($ExeBytes, $false)
-    $br = New-Object System.IO.BinaryReader($ms, [System.Text.Encoding]::UTF8, $true)
-    try {
-        $ms.Position = $bundleOffset
-        $majorVersion = $br.ReadUInt32()
-        $minorVersion = $br.ReadUInt32()
-        $fileCount = $br.ReadInt32()
-        $null = $br.ReadString()
-        if ($majorVersion -ge 2) {
-            $null = $br.ReadInt64()
-            $null = $br.ReadInt64()
-            $null = $br.ReadInt64()
-            $null = $br.ReadInt64()
-            $null = $br.ReadUInt64()
-        }
-        for ($i = 0; $i -lt $fileCount; $i++) {
-            $offset = $br.ReadInt64()
-            $size = $br.ReadInt64()
-            $compressedSize = if ($majorVersion -ge 6) { $br.ReadInt64() } else { 0L }
-            $null = $br.ReadByte()
-            $relPath = $br.ReadString()
-            $leaf = [System.IO.Path]::GetFileName($relPath)
-            foreach ($pat in $bundleForbiddenPatterns) {
-                if ($leaf -ilike $pat) { $forbiddenHits.Add($relPath) }
-            }
-            if ($leaf -ieq "CoreForge.Engine.dll") {
-                if ($size -lt 2 -or $offset -lt 0) {
-                    $engineDllError = "Invalid bundle entry size/offset for CoreForge.Engine.dll"
-                } elseif ($compressedSize -gt 0) {
-                    if (($offset + $compressedSize) -gt $ExeBytes.Length) {
-                        $engineDllError = "Truncated compressed CoreForge.Engine.dll bundle entry"
-                    } else {
-                        $compMs = New-Object System.IO.MemoryStream($ExeBytes, [int]$offset, [int]$compressedSize, $false)
-                        $def = New-Object System.IO.Compression.DeflateStream($compMs, [System.IO.Compression.CompressionMode]::Decompress)
-                        $outMs = New-Object System.IO.MemoryStream([int]$size)
-                        try {
-                            $def.CopyTo($outMs)
-                            $engineDllBytes = $outMs.ToArray()
-                        } finally {
-                            $outMs.Dispose()
-                            $def.Dispose()
-                            $compMs.Dispose()
-                        }
-                    }
-                } else {
-                    if (($offset + $size) -gt $ExeBytes.Length) {
-                        $engineDllError = "Truncated uncompressed CoreForge.Engine.dll bundle entry"
-                    } else {
-                        $engineDllBytes = New-Object byte[] ([int]$size)
-                        [System.Buffer]::BlockCopy($ExeBytes, [int]$offset, $engineDllBytes, 0, [int]$size)
-                    }
-                }
-                if ($null -ne $engineDllBytes -and ($engineDllBytes.Length -ne $size -or $engineDllBytes[0] -ne 0x4D -or $engineDllBytes[1] -ne 0x5A)) {
-                    $engineDllError = "Extracted CoreForge.Engine.dll failed PE MZ / size validation (actual=$($engineDllBytes.Length), expected=$size)"
-                    $engineDllBytes = $null
-                }
-            }
-        }
-    } finally {
-        $br.Dispose()
-        $ms.Dispose()
-    }
-
-    return [ordered]@{
-        bundleFound = $true
-        fileCount = $fileCount
-        forbiddenEntries = $forbiddenHits.ToArray()
-        engineDllBytes = $engineDllBytes
-        engineDllError = $engineDllError
-    }
-}
-
-function Test-EngineDllBytesZeroPawnIo {
-    param(
-        [Parameter(Mandatory = $true)][byte[]]$DllBytes,
-        [Parameter(Mandatory = $true)][string]$Label
-    )
-    $tmpEngineDll = Join-Path ([System.IO.Path]::GetTempPath()) ("syrgrid-verify-" + [Guid]::NewGuid().ToString("N") + ".dll")
-    $prevEnv = $env:SYRGRID_CHECK_ENGINE_DLL
-    try {
-        [System.IO.File]::WriteAllBytes($tmpEngineDll, $DllBytes)
-        $env:SYRGRID_CHECK_ENGINE_DLL = $tmpEngineDll
-        $childScript = '$ErrorActionPreference = ''Stop''; try { $b = [System.IO.File]::ReadAllBytes($env:SYRGRID_CHECK_ENGINE_DLL); $asm = [System.Reflection.Assembly]::Load($b); [Console]::Out.WriteLine(''LOADED:'' + $asm.GetName().Name); $res = @($asm.GetManifestResourceNames()); [Console]::Out.WriteLine(''RES_COUNT:'' + $res.Count); foreach ($r in $res) { if ($r -ilike ''*PawnIO*'' -or $r -ilike ''*.sys'') { [Console]::Out.WriteLine(''FORBIDDEN_RES:'' + $r) } } } catch { [Console]::Error.WriteLine(''LOAD_ERR:'' + $_.Exception.Message); exit 3 }'
-        $childEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
-        $lines = @(& powershell.exe -NoProfile -NonInteractive -EncodedCommand $childEncoded)
-        if ($LASTEXITCODE -ne 0) {
-            return [ordered]@{ ok = $false; resourceCount = 0; forbidden = @(); error = "Child reflection inspection failed (exit $LASTEXITCODE) for $Label" }
-        }
-        $loadedName = $null
-        $resCount = -1
-        $forbidden = New-Object System.Collections.Generic.List[string]
-        foreach ($line in $lines) {
-            if ($line -match '^LOADED:(.+)$') { $loadedName = $Matches[1].Trim() }
-            elseif ($line -match '^RES_COUNT:(\d+)$') { $resCount = [int]$Matches[1] }
-            elseif ($line -match '^FORBIDDEN_RES:(.+)$') { $forbidden.Add($Matches[1]) }
-        }
-        if ($loadedName -cne "CoreForge.Engine") {
-            return [ordered]@{ ok = $false; resourceCount = 0; forbidden = @(); error = "Child reflection loaded unexpected assembly '$loadedName' for $Label" }
-        }
-        if ($resCount -lt 0) {
-            return [ordered]@{ ok = $false; resourceCount = 0; forbidden = @(); error = "Child reflection returned no manifest resource count for $Label" }
-        }
-        if ($forbidden.Count -gt 0) {
-            return [ordered]@{ ok = $false; resourceCount = $resCount; forbidden = $forbidden.ToArray(); error = "Forbidden embedded resource(s) in Lite CoreForge.Engine.dll ($Label): $($forbidden -join ', ')" }
-        }
-        return [ordered]@{ ok = $true; resourceCount = $resCount; forbidden = @(); error = $null }
-    } finally {
-        if ($null -eq $prevEnv) { Remove-Item Env:SYRGRID_CHECK_ENGINE_DLL -ErrorAction SilentlyContinue }
-        else { $env:SYRGRID_CHECK_ENGINE_DLL = $prevEnv }
-        if (Test-Path -LiteralPath $tmpEngineDll) { Remove-Item -LiteralPath $tmpEngineDll -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -270,52 +817,55 @@ function Get-FileSha256Lower {
     return (Get-FileHash -LiteralPath $LiteralPath -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+function Test-SafeRelativeArtifactPath {
+    param(
+        [Parameter(Mandatory = $true)][string]$BaseDir,
+        [Parameter(Mandatory = $true)][string]$RelativeName
+    )
+    if ([string]::IsNullOrWhiteSpace($RelativeName)) { return $null }
+    if ($RelativeName.IndexOf([char]0) -ge 0) { return $null }
+    if ([System.IO.Path]::IsPathRooted($RelativeName)) { return $null }
+    if ($RelativeName -match '^[A-Za-z]:' -or $RelativeName -match '^[/\\]') { return $null }
+    $segments = $RelativeName.Replace('\', '/').Split('/')
+    foreach ($seg in $segments) {
+        if ($seg -eq ".." -or $seg -eq "." -or [string]::IsNullOrWhiteSpace($seg)) { return $null }
+    }
+    $baseFull = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/') + '\'
+    $candidateFull = [System.IO.Path]::GetFullPath((Join-Path $BaseDir $RelativeName))
+    if (-not $candidateFull.StartsWith($baseFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $null
+    }
+    return $candidateFull
+}
+
 function Format-CanonicalTimestamp {
     param([Parameter(Mandatory = $true)]$Value)
-    if ($Value -is [DateTimeOffset]) {
-        return $Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", $Inv)
-    }
+    if ($Value -is [DateTimeOffset]) { return $Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", $Inv) }
     if ($Value -is [DateTime]) {
-        $utcDt = if ($Value.Kind -eq [System.DateTimeKind]::Unspecified) {
-            [System.DateTime]::SpecifyKind($Value, [System.DateTimeKind]::Utc)
-        } else {
-            $Value.ToUniversalTime()
-        }
+        $utcDt = if ($Value.Kind -eq [System.DateTimeKind]::Unspecified) { [System.DateTime]::SpecifyKind($Value, [System.DateTimeKind]::Utc) } else { $Value.ToUniversalTime() }
         return $utcDt.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", $Inv)
     }
-    $dto = [System.DateTimeOffset]::Parse(
-        [string]$Value,
-        $Inv,
-        [System.Globalization.DateTimeStyles]::RoundtripKind
-    )
+    $dto = [System.DateTimeOffset]::Parse([string]$Value, $Inv, [System.Globalization.DateTimeStyles]::RoundtripKind)
     return $dto.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", $Inv)
 }
 
 function Format-CanonicalDouble {
     param([Parameter(Mandatory = $true)][double]$Value)
-    if ([double]::IsNaN($Value) -or [double]::IsInfinity($Value)) {
-        return "NaN"
-    }
+    if ([double]::IsNaN($Value) -or [double]::IsInfinity($Value)) { return "NaN" }
     $normalized = if ([Math]::Abs($Value) -lt 1e-12) { [double]0.0 } else { $Value }
     return $normalized.ToString("0.########", $Inv)
 }
 
 function Format-CanonicalNullableDouble {
     param([Parameter(Mandatory = $false)]$Value)
-    if ($null -eq $Value) {
-        return "null"
-    }
-    if ($Value -is [string] -and [string]::IsNullOrWhiteSpace($Value)) {
-        return "null"
-    }
+    if ($null -eq $Value) { return "null" }
+    if ($Value -is [string] -and [string]::IsNullOrWhiteSpace($Value)) { return "null" }
     return (Format-CanonicalDouble -Value ([double]$Value))
 }
 
 function Format-FormFactorToken {
     param([Parameter(Mandatory = $false)]$Value)
-    if ($null -eq $Value) {
-        return ""
-    }
+    if ($null -eq $Value) { return "" }
     $str = [string]$Value
     if ($str -eq "0") { return "Desktop" }
     if ($str -eq "1") { return "Laptop" }
@@ -324,7 +874,6 @@ function Format-FormFactorToken {
 
 function Get-BenchmarkProofCanonicalSeal {
     param([Parameter(Mandatory = $true)]$Pack)
-
     $hw = Get-JsonProp -Object $Pack -Name "hardwareProfile"
     $rep = Get-JsonProp -Object $Pack -Name "reproducibility"
     $runsRaw = Get-JsonProp -Object $Pack -Name "runs"
@@ -332,34 +881,19 @@ function Get-BenchmarkProofCanonicalSeal {
         throw "Proof pack is missing hardwareProfile, reproducibility, or runs."
     }
     $runs = @($runsRaw)
-
     $lf = [char]10
     $sb = New-Object System.Text.StringBuilder 1024
 
     $schemaVer = ([int](Get-JsonProp -Object $Pack -Name "schemaVersion" -Default 1)).ToString($Inv)
     $genStr = Format-CanonicalTimestamp -Value (Get-JsonProp -Object $Pack -Name "generatedAtUtc")
-    $appVer = [string](Get-JsonProp -Object $Pack -Name "appVersion" -Default "")
-    $pmVer = [string](Get-JsonProp -Object $Pack -Name "presentMonVersion" -Default "")
-    $gameExe = [string](Get-JsonProp -Object $Pack -Name "gameExe" -Default "")
-    $baseTag = [string](Get-JsonProp -Object $Pack -Name "baselineModeTag" -Default "")
-    $tunedTag = [string](Get-JsonProp -Object $Pack -Name "tunedModeTag" -Default "")
-    $sceneNote = [string](Get-JsonProp -Object $Pack -Name "sceneNote" -Default "")
-
     [void]$sb.Append("SYRGRID-BENCH-PROOF-V").Append($schemaVer).Append($lf)
     [void]$sb.Append("gen=").Append($genStr).Append($lf)
-    [void]$sb.Append("app=").Append($appVer).Append("|pm=").Append($pmVer).Append($lf)
-    [void]$sb.Append("exe=").Append($gameExe).Append("|base=").Append($baseTag).Append("|tuned=").Append($tunedTag).Append("|note=").Append($sceneNote).Append($lf)
+    [void]$sb.Append("app=").Append([string](Get-JsonProp -Object $Pack -Name "appVersion" -Default "")).Append("|pm=").Append([string](Get-JsonProp -Object $Pack -Name "presentMonVersion" -Default "")).Append($lf)
+    [void]$sb.Append("exe=").Append([string](Get-JsonProp -Object $Pack -Name "gameExe" -Default "")).Append("|base=").Append([string](Get-JsonProp -Object $Pack -Name "baselineModeTag" -Default "")).Append("|tuned=").Append([string](Get-JsonProp -Object $Pack -Name "tunedModeTag" -Default "")).Append("|note=").Append([string](Get-JsonProp -Object $Pack -Name "sceneNote" -Default "")).Append($lf)
 
     $physCoresProp = Get-JsonProp -Object $hw -Name "physicalCores"
-    $physCoresStr = if ($null -ne $physCoresProp) { ([int]$physCoresProp).ToString($Inv) } else { "" }
     $logProcsProp = Get-JsonProp -Object $hw -Name "logicalProcessors"
-    $logProcsStr = if ($null -ne $logProcsProp) { ([int]$logProcsProp).ToString($Inv) } else { "" }
     $ccdCountProp = Get-JsonProp -Object $hw -Name "ccdCount"
-    $ccdCountStr = if ($null -ne $ccdCountProp) { ([int]$ccdCountProp).ToString($Inv) } else { "" }
-
-    $isX3dFlag = if ([bool](Get-JsonProp -Object $hw -Name "isX3D" -Default $false)) { "1" } else { "0" }
-    $isHybridFlag = if ([bool](Get-JsonProp -Object $hw -Name "isHybrid" -Default $false)) { "1" } else { "0" }
-
     $flexObj = Get-JsonProp -Object $hw -Name "flexCore"
     $standbyObj = Get-JsonProp -Object $hw -Name "standbyPurge"
     $cpuTuneObj = Get-JsonProp -Object $hw -Name "cpuTuning"
@@ -373,11 +907,11 @@ function Get-BenchmarkProofCanonicalSeal {
     [void]$sb.Append([string](Get-JsonProp -Object $hw -Name "gpuTier" -Default "")).Append('|')
     [void]$sb.Append([string](Get-JsonProp -Object $hw -Name "memoryTier" -Default "")).Append('|')
     [void]$sb.Append((Format-FormFactorToken -Value (Get-JsonProp -Object $hw -Name "formFactor"))).Append('|')
-    [void]$sb.Append($physCoresStr).Append('|')
-    [void]$sb.Append($logProcsStr).Append('|')
-    [void]$sb.Append($ccdCountStr).Append('|')
-    [void]$sb.Append($isX3dFlag).Append('|')
-    [void]$sb.Append($isHybridFlag).Append('|')
+    [void]$sb.Append($(if ($null -ne $physCoresProp) { ([int]$physCoresProp).ToString($Inv) } else { "" })).Append('|')
+    [void]$sb.Append($(if ($null -ne $logProcsProp) { ([int]$logProcsProp).ToString($Inv) } else { "" })).Append('|')
+    [void]$sb.Append($(if ($null -ne $ccdCountProp) { ([int]$ccdCountProp).ToString($Inv) } else { "" })).Append('|')
+    [void]$sb.Append($(if ([bool](Get-JsonProp -Object $hw -Name "isX3D" -Default $false)) { "1" } else { "0" })).Append('|')
+    [void]$sb.Append($(if ([bool](Get-JsonProp -Object $hw -Name "isHybrid" -Default $false)) { "1" } else { "0" })).Append('|')
     [void]$sb.Append([string](Get-JsonProp -Object $hw -Name "cpuBrandDisplay" -Default "")).Append('|')
     [void]$sb.Append([string](Get-JsonProp -Object $hw -Name "gpuNameDisplay" -Default "")).Append('|')
     [void]$sb.Append([string](Get-JsonProp -Object $hw -Name "gpuDriverVersionDisplay" -Default "")).Append('|')
@@ -390,12 +924,11 @@ function Get-BenchmarkProofCanonicalSeal {
     [void]$sb.Append([string](Get-JsonProp -Object $memObj -Name "level" -Default "")).Append(':').Append([string](Get-JsonProp -Object $memObj -Name "behaviorCode" -Default ""))
     [void]$sb.Append($lf)
 
-    $hasAbaFlag = if ([bool](Get-JsonProp -Object $rep -Name "hasAbaSandwich" -Default $false)) { "1" } else { "0" }
     [void]$sb.Append("gate=")
     [void]$sb.Append([string](Get-JsonProp -Object $rep -Name "verdict" -Default "")).Append('|')
     [void]$sb.Append([string](Get-JsonProp -Object $rep -Name "baselineModeTag" -Default "")).Append('|')
     [void]$sb.Append([string](Get-JsonProp -Object $rep -Name "tunedModeTag" -Default "")).Append('|')
-    [void]$sb.Append($hasAbaFlag).Append('|')
+    [void]$sb.Append($(if ([bool](Get-JsonProp -Object $rep -Name "hasAbaSandwich" -Default $false)) { "1" } else { "0" })).Append('|')
     [void]$sb.Append(([int](Get-JsonProp -Object $rep -Name "baselineRunCount" -Default 0)).ToString($Inv)).Append('|')
     [void]$sb.Append(([int](Get-JsonProp -Object $rep -Name "tunedRunCount" -Default 0)).ToString($Inv)).Append('|')
     [void]$sb.Append((Format-CanonicalDouble -Value ([double](Get-JsonProp -Object $rep -Name "avgFpsDriftPercent" -Default 0.0)))).Append('|')
@@ -439,33 +972,25 @@ function Get-BenchmarkProofCanonicalSeal {
         [void]$sb.Append($lf)
     }
 
-    $utf8Bytes = [System.Text.Encoding]::UTF8.GetBytes($sb.ToString())
-    return (Get-BytesSha256Hex -Bytes $utf8Bytes)
+    return (Get-BytesSha256Hex -Bytes ([System.Text.Encoding]::UTF8.GetBytes($sb.ToString())))
 }
 
 function Get-AuthenticodeReport {
-    param(
-        [Parameter(Mandatory = $true)][string]$Label,
-        [Parameter(Mandatory = $true)][string]$LiteralPath
-    )
+    param([Parameter(Mandatory = $true)][string]$Label, [Parameter(Mandatory = $true)][string]$LiteralPath)
     $sig = Get-AuthenticodeSignature -LiteralPath $LiteralPath
     $signer = if ($null -ne $sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { $null }
     $timestamper = if ($null -ne $sig.TimeStamperCertificate) { [string]$sig.TimeStamperCertificate.Subject } else { $null }
     return [ordered]@{
-        target               = $Label
-        status               = [string]$sig.Status
-        isSignedValid        = ($sig.Status -eq [System.Management.Automation.SignatureStatus]::Valid)
-        signerSubject        = $signer
-        timeStamperSubject   = $timestamper
+        target             = $Label
+        status             = [string]$sig.Status
+        isSignedValid      = ($sig.Status -eq [System.Management.Automation.SignatureStatus]::Valid)
+        signerSubject      = $signer
+        timeStamperSubject = $timestamper
     }
 }
 
 # Resolve repository root and ArtifactsDir
-$ScriptRoot = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
-    $PSScriptRoot
-} else {
-    Split-Path -Parent $MyInvocation.MyCommand.Definition
-}
+$ScriptRoot = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $RepoRoot = Split-Path -Parent $ScriptRoot
 
 $ResolvedArtifactsDir = $null
@@ -492,15 +1017,17 @@ if ($null -eq $ResolvedArtifactsDir) {
 }
 
 # ==============================================================================
-# Check 1: Release Artifact & SHA256SUMS.txt Integrity + Authenticode Status
+# Check 1: Release Artifact & SHA256SUMS.txt Integrity + Authenticode + Fail-Closed Pro Pin
 # ==============================================================================
 $ArtifactsReport = [ordered]@{
-    status            = "SKIPPED"
-    artifactsDir      = $ResolvedArtifactsDir
-    sha256SumsPath    = $null
-    files             = @()
-    authenticode      = @()
-    workerPinVerified = $null
+    status                 = "SKIPPED"
+    artifactsDir           = $ResolvedArtifactsDir
+    sha256SumsPath         = $null
+    files                  = @()
+    authenticode           = @()
+    workerPinVerified      = $null
+    workerPinFoundInHost   = $null
+    provenanceNote         = "build-provenance.json is publisher-generated metadata (auxiliary check, not an independent third-party trust root)."
 }
 
 if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
@@ -519,9 +1046,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 
         foreach ($line in $rawLines) {
             $trimmed = $line.Trim()
-            if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) {
-                continue
-            }
+            if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
             if ($trimmed -notmatch '^([0-9a-fA-F]{64})\s+\*?(.+)$') {
                 $check1Failed = $true
                 $Failures.Add("Malformed line in SHA256SUMS.txt: '$trimmed'.")
@@ -531,18 +1056,17 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             $parsedCount++
             $expectedHash = $Matches[1].ToLowerInvariant()
             $relName = $Matches[2].Trim()
-            $targetPath = Join-Path $ResolvedArtifactsDir $relName
+            $targetPath = Test-SafeRelativeArtifactPath -BaseDir $ResolvedArtifactsDir -RelativeName $relName
+            if ($null -eq $targetPath) {
+                $check1Failed = $true
+                $Failures.Add("Unsafe or path-traversal filename rejected in SHA256SUMS.txt: '$relName'.")
+                continue
+            }
 
             if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) {
                 $check1Failed = $true
                 $Failures.Add("Artifact listed in SHA256SUMS.txt is missing on disk: '$relName'.")
-                $fileChecks.Add([ordered]@{
-                    file           = $relName
-                    exists         = $false
-                    expectedSha256 = $expectedHash
-                    actualSha256   = $null
-                    hashMatched    = $false
-                })
+                $fileChecks.Add([ordered]@{ file = $relName; exists = $false; expectedSha256 = $expectedHash; actualSha256 = $null; hashMatched = $false })
                 continue
             }
 
@@ -554,14 +1078,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             }
 
             $fileInf = Get-Item -LiteralPath $targetPath
-            $fileChecks.Add([ordered]@{
-                file           = $relName
-                exists         = $true
-                sizeBytes      = [int64]$fileInf.Length
-                expectedSha256 = $expectedHash
-                actualSha256   = $actualHash
-                hashMatched    = $matched
-            })
+            $fileChecks.Add([ordered]@{ file = $relName; exists = $true; sizeBytes = [int64]$fileInf.Length; expectedSha256 = $expectedHash; actualSha256 = $actualHash; hashMatched = $matched })
 
             $ext = [System.IO.Path]::GetExtension($relName).ToLowerInvariant()
             if ($ext -in @(".exe", ".dll", ".msi", ".sys", ".ps1")) {
@@ -574,7 +1091,6 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             $Failures.Add("SHA256SUMS.txt contains zero checksum entries.")
         }
 
-        # Inspect extracted portable executables if present alongside artifacts
         foreach ($extraExe in @(
             "CoreForgeStudio-win-x64\CoreForge.Host.exe",
             "CoreForgeStudio-win-x64\worker\CoreForge.HardwareWorker.exe",
@@ -586,7 +1102,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             }
         }
 
-        # Verify HardwareWorker SHA-256 host pin directly inside Syrgrid-Portable-win-x64.zip if present
+        # Fail-Closed Pro ZIP verification: build-provenance.json + HardwareWorker.exe + CoreForge.Host.exe binary pin cross-check
         $proZipPath = Join-Path $ResolvedArtifactsDir "Syrgrid-Portable-win-x64.zip"
         if (Test-Path -LiteralPath $proZipPath -PathType Leaf) {
             $proZip = [System.IO.Compression.ZipFile]::OpenRead($proZipPath)
@@ -594,29 +1110,47 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                 $proEntries = @($proZip.Entries)
                 $proProvEntry = $proEntries | Where-Object { [System.IO.Path]::GetFileName($_.FullName) -ieq "build-provenance.json" } | Select-Object -First 1
                 $proWorkerEntry = $proEntries | Where-Object { $_.FullName.Replace('\', '/') -imatch '(^|/)worker/CoreForge\.HardwareWorker\.exe$' } | Select-Object -First 1
-                if ($null -ne $proProvEntry -and $null -ne $proWorkerEntry) {
+                $proHostEntry = $proEntries | Where-Object { [System.IO.Path]::GetFileName($_.FullName) -ieq "CoreForge.Host.exe" } | Select-Object -First 1
+
+                if ($null -eq $proProvEntry) {
+                    $check1Failed = $true
+                    $ArtifactsReport.workerPinVerified = $false
+                    $Failures.Add("Pro ZIP is missing required build-provenance.json (fail-closed).")
+                } elseif ($null -eq $proWorkerEntry) {
+                    $check1Failed = $true
+                    $ArtifactsReport.workerPinVerified = $false
+                    $Failures.Add("Pro ZIP is missing required worker/CoreForge.HardwareWorker.exe (fail-closed).")
+                } else {
                     $provStream = $proProvEntry.Open()
                     $provReader = New-Object System.IO.StreamReader($provStream, [System.Text.Encoding]::UTF8)
-                    try {
-                        $proProvJson = $provReader.ReadToEnd()
-                    } finally {
-                        $provReader.Dispose()
-                        $provStream.Dispose()
-                    }
+                    try { $proProvJson = $provReader.ReadToEnd() } finally { $provReader.Dispose(); $provStream.Dispose() }
                     $proProvObj = $proProvJson | ConvertFrom-Json
                     $pinnedWorkerSha = [string](Get-JsonProp -Object $proProvObj -Name "workerSha256PinnedInHost" -Default "")
-                    if (Test-ValidSha256Hex -Candidate $pinnedWorkerSha) {
+
+                    if (-not (Test-ValidSha256Hex -Candidate $pinnedWorkerSha)) {
+                        $check1Failed = $true
+                        $ArtifactsReport.workerPinVerified = $false
+                        $Failures.Add("Pro build-provenance.json is missing a valid workerSha256PinnedInHost SHA-256 (fail-closed).")
+                    } else {
                         $workerStream = $proWorkerEntry.Open()
-                        try {
-                            $actualWorkerSha = Get-StreamSha256Hex -Stream $workerStream
-                        } finally {
-                            $workerStream.Dispose()
-                        }
+                        try { $actualWorkerSha = Get-StreamSha256Hex -Stream $workerStream } finally { $workerStream.Dispose() }
                         $pinOk = Test-ConstantTimeHexEquals -Left $pinnedWorkerSha -Right $actualWorkerSha
                         $ArtifactsReport.workerPinVerified = $pinOk
                         if (-not $pinOk) {
                             $check1Failed = $true
                             $Failures.Add("Pro ZIP HardwareWorker SHA-256 ($actualWorkerSha) does not match workerSha256PinnedInHost ($pinnedWorkerSha).")
+                        }
+
+                        # Cross-verify that the exact worker pin hex string is compiled into CoreForge.Host.exe bundle
+                        if ($null -ne $proHostEntry) {
+                            $hostStream = $proHostEntry.Open()
+                            $hostMs = New-Object System.IO.MemoryStream
+                            try { $hostStream.CopyTo($hostMs); $hostBytes = $hostMs.ToArray() } finally { $hostMs.Dispose(); $hostStream.Dispose() }
+                            $hostBundle = [SyrgridTrustAudit.StaticPeAuditor]::AuditSingleFileBundle($hostBytes, $actualWorkerSha)
+                            $ArtifactsReport.workerPinFoundInHost = $hostBundle.HostContainsWorkerPin
+                            if (-not $hostBundle.HostContainsWorkerPin) {
+                                $Warnings.Add("workerSha256PinnedInHost was matched against build-provenance.json, but literal hex was not matched in uncompressed CoreForge.Host.dll (expected if IL obfuscation transformed string literals).")
+                            }
                         }
                     }
                 }
@@ -632,13 +1166,18 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 }
 
 # ==============================================================================
-# Check 2: Syrgrid Lite Physical Zero-Driver ZIP Audit (Read-Only)
+# Check 2: Syrgrid Lite Content-Level Zero-Driver & Zero-Injection Audit (Pure In-Memory)
 # ==============================================================================
 $LiteAuditReport = [ordered]@{
     status                     = "SKIPPED"
     zipPath                    = $null
     entryCount                 = 0
-    zeroKernelDriverProvenance = $null
+    peFilesAudited             = 0
+    bundleEntriesAudited       = 0
+    embeddedResourcesAudited   = 0
+    appAssembliesPInvokeAudited = 0
+    zeroKernelDriverProvenance = $false
+    zeroDiskWritesOrClrLoad    = $true
     violations                 = @()
 }
 
@@ -660,118 +1199,130 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             }
 
             $foundLiteExe = $false
-            $inspectedEngineFromBundle = $false
+            $foundEngineInBundle = $false
+            $peAuditedCount = 0
+            $bundleEntryCount = 0
+            $embResCount = 0
+            $appPInvokeCount = 0
+            $bundleForbiddenPatterns = @("*HardwareWorker*", "*PawnIO*", "*WinRing0*", "RTCore64*", "*.sys", "EasyRCV3*", "IntelMSR*", "RyzenSMU*", "AMDFamily17*", "smu-co-table*", "os-catalog.json", "*.pdb", "*.map")
+
             foreach ($entry in $entries) {
                 $fullName = $entry.FullName.Replace('\', '/')
                 $leafName = [System.IO.Path]::GetFileName($fullName)
+                if ([string]::IsNullOrEmpty($leafName)) { continue }
 
-                if ($leafName -ieq "SyrgridLite.exe") {
-                    $foundLiteExe = $true
-                }
-                if ($leafName -imatch '\.exe$') {
-                    $exeStream = $entry.Open()
-                    $exeMs = New-Object System.IO.MemoryStream
-                    try {
-                        $exeStream.CopyTo($exeMs)
-                        $exeBytes = $exeMs.ToArray()
-                    } finally {
-                        $exeMs.Dispose()
-                        $exeStream.Dispose()
+                if ($leafName -ieq "SyrgridLite.exe") { $foundLiteExe = $true }
+
+                # Filename & directory denylist (defense-in-depth)
+                if ($fullName -imatch '(^|/)worker(/|$)' -or $fullName -imatch '(^|/)wwwroot(/|$)') { $violations.Add("Forbidden directory entry in Lite ZIP: '$fullName'") }
+                if ($leafName -imatch 'HardwareWorker|PawnIO|WinRing0|RTCore64|IntelMSR|RyzenSMU|AMDFamily17|smu-co-table|EasyRCV3') { $violations.Add("Forbidden hardware/driver artifact in Lite ZIP: '$fullName'") }
+                if ($leafName -imatch '\.(sys|pdb|map)$' -or $leafName -ieq 'os-catalog.json') { $violations.Add("Forbidden file type in Lite ZIP: '$fullName'") }
+
+                # Content-level PE & single-file bundle audit on EVERY file inside Lite ZIP (regardless of extension/name!)
+                $inStream = $entry.Open()
+                $entryMs = New-Object System.IO.MemoryStream
+                try { $inStream.CopyTo($entryMs); $entryBytes = $entryMs.ToArray() } finally { $entryMs.Dispose(); $inStream.Dispose() }
+
+                $pe = [SyrgridTrustAudit.StaticPeAuditor]::InspectPe($entryBytes, $true)
+                if ($pe.IsPe) {
+                    $peAuditedCount++
+                    if ($pe.Subsystem -eq 1) {
+                        $violations.Add("Content-level PE audit detected Windows kernel driver (Subsystem=NATIVE) disguised as '$fullName'.")
                     }
-                    $bundleAudit = Get-DotNetSingleFileBundleAudit -ExeBytes $exeBytes
-                    if ($bundleAudit.bundleFound) {
-                        foreach ($fe in $bundleAudit.forbiddenEntries) {
-                            $violations.Add("Forbidden single-file bundled entry inside '$fullName': '$fe'")
+                    if ($pe.HasKernelDriverImports) {
+                        $violations.Add("Content-level PE audit detected kernel-mode driver imports ($($pe.NativeImportDlls -join ', ')) in '$fullName'.")
+                    }
+                    foreach ($r in $pe.EmbeddedResources) {
+                        $embResCount++
+                        if ($r.Name -ilike '*PawnIO*' -or $r.Name -ilike '*.sys' -or $r.Name -ilike '*WinRing0*' -or $r.Name -ilike '*RTCore64*' -or $r.Name -ilike '*HardwareWorker*') {
+                            $violations.Add("Forbidden embedded resource name '$($r.Name)' inside '$fullName'.")
                         }
-                        if ($null -eq $bundleAudit.engineDllBytes) {
-                            if ($leafName -ieq "SyrgridLite.exe") {
-                                $violations.Add("CoreForge.Engine.dll was not extracted from '$fullName' single-file bundle: $($bundleAudit.engineDllError)")
+                        if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
+                            $violations.Add("Embedded resource '$($r.Name)' inside '$fullName' contains a Windows kernel driver PE (Subsystem=$($r.PeSubsystem)).")
+                        }
+                        if ($r.IsPe -and ($leafName -imatch '^(CoreForge\.|Syrgrid)') -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
+                            $violations.Add("Unexpected embedded PE executable '$($r.Name)' (SHA-256 $($r.Sha256)) inside '$fullName' (only official WebView2Setup.exe is permitted).")
+                        }
+                    }
+
+                    # Audit .NET Single-File Bundle if present (works on any PE regardless of filename)
+                    $bundle = [SyrgridTrustAudit.StaticPeAuditor]::AuditSingleFileBundle($entryBytes, "")
+                    if ($bundle.BundleFound) {
+                        if ($bundle.FoundCoreForgeEngine) { $foundEngineInBundle = $true }
+                        foreach ($be in $bundle.Entries) {
+                            $bundleEntryCount++
+                            $bLeaf = [System.IO.Path]::GetFileName($be.RelativePath)
+                            foreach ($pat in $bundleForbiddenPatterns) {
+                                if ($bLeaf -ilike $pat) { $violations.Add("Forbidden bundled entry inside '$fullName': '$($be.RelativePath)'") }
                             }
-                        } else {
-                            $resAudit = Test-EngineDllBytesZeroPawnIo -DllBytes $bundleAudit.engineDllBytes -Label $fullName
-                            $LiteAuditReport.singleFileBundleAudit = [ordered]@{
-                                fileCount             = $bundleAudit.fileCount
-                                engineDllBytes        = $bundleAudit.engineDllBytes.Length
-                                manifestResourceCount = $resAudit.resourceCount
-                                zeroPawnIoResources   = $resAudit.ok
+                            if (-not [string]::IsNullOrWhiteSpace($be.Error)) {
+                                $violations.Add("Bundle entry extraction error for '$($be.RelativePath)' inside '$fullName': $($be.Error)")
+                                continue
                             }
-                            if (-not $resAudit.ok) {
-                                $violations.Add($resAudit.error)
-                            } else {
-                                $inspectedEngineFromBundle = $true
+                            $bPe = $be.Pe
+                            if ($null -ne $bPe -and $bPe.IsPe) {
+                                $peAuditedCount++
+                                if ($bPe.Subsystem -eq 1) {
+                                    $violations.Add("Content-level bundle audit detected Windows kernel driver (Subsystem=NATIVE) at '$($be.RelativePath)' inside '$fullName'.")
+                                }
+                                if ($bPe.HasKernelDriverImports) {
+                                    $violations.Add("Content-level bundle audit detected kernel-mode imports ($($bPe.NativeImportDlls -join ', ')) at '$($be.RelativePath)' inside '$fullName'.")
+                                }
+
+                                $isAppAsm = ($bLeaf -imatch '^(CoreForge\.|Syrgrid)')
+                                if ($isAppAsm) {
+                                    $appPInvokeCount++
+                                    foreach ($fn in $bPe.PInvokeFunctions) {
+                                        if ($ForbiddenLiteApis.Contains($fn)) {
+                                            $violations.Add("Forbidden P/Invoke '$fn' detected in Lite assembly '$($be.RelativePath)'.")
+                                        }
+                                    }
+                                    foreach ($fn in $bPe.NativeImportFunctions) {
+                                        if ($ForbiddenLiteApis.Contains($fn)) {
+                                            $violations.Add("Forbidden native PE import '$fn' detected in Lite assembly '$($be.RelativePath)'.")
+                                        }
+                                    }
+                                }
+
+                                foreach ($r in $bPe.EmbeddedResources) {
+                                    $embResCount++
+                                    if ($r.Name -ilike '*PawnIO*' -or $r.Name -ilike '*.sys' -or $r.Name -ilike '*WinRing0*' -or $r.Name -ilike '*RTCore64*' -or $r.Name -ilike '*HardwareWorker*' -or $r.Name -ilike '*IntelMSR*' -or $r.Name -ilike '*RyzenSMU*') {
+                                        $violations.Add("Forbidden embedded resource name '$($r.Name)' inside bundled '$($be.RelativePath)'.")
+                                    }
+                                    if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
+                                        $violations.Add("Content-level scan detected embedded kernel driver PE in resource '$($r.Name)' inside bundled '$($be.RelativePath)'.")
+                                    }
+                                    if ($r.IsPe -and $isAppAsm -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
+                                        $violations.Add("Unexpected embedded PE executable in resource '$($r.Name)' (SHA-256 $($r.Sha256)) inside bundled Lite assembly '$($be.RelativePath)'.")
+                                    }
+                                }
                             }
                         }
                     } elseif ($leafName -ieq "SyrgridLite.exe") {
-                        $violations.Add("Failed to locate .NET single-file bundle inside '$fullName': $($bundleAudit.engineDllError)")
-                    }
-                }
-
-                if ($fullName -imatch '(^|/)worker(/|$)' -or $fullName -imatch '(^|/)wwwroot(/|$)') {
-                    $violations.Add("Forbidden directory entry in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch 'HardwareWorker') {
-                    $violations.Add("Forbidden HardwareWorker artifact in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch 'PawnIO') {
-                    $violations.Add("Forbidden PawnIO driver/module artifact in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch 'WinRing0') {
-                    $violations.Add("Forbidden WinRing0 artifact in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch 'RTCore64') {
-                    $violations.Add("Forbidden RTCore64 artifact in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch 'IntelMSR|RyzenSMU|AMDFamily17|smu-co-table|EasyRCV3') {
-                    $violations.Add("Forbidden hardware tuning module in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch '\.sys$') {
-                    $violations.Add("Forbidden kernel driver (.sys) in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch '\.pdb$') {
-                    $violations.Add("Forbidden debug symbols (.pdb) in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -imatch '\.map$') {
-                    $violations.Add("Forbidden source map (.map) in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -ieq 'os-catalog.json') {
-                    $violations.Add("Forbidden os-catalog.json in Lite ZIP: '$fullName'")
-                }
-                if ($leafName -ieq 'CoreForge.Engine.dll') {
-                    $inStream = $entry.Open()
-                    $dllMs = New-Object System.IO.MemoryStream
-                    try {
-                        $inStream.CopyTo($dllMs)
-                        $looseDllBytes = $dllMs.ToArray()
-                    } finally {
-                        $dllMs.Dispose()
-                        $inStream.Dispose()
-                    }
-                    $looseResAudit = Test-EngineDllBytesZeroPawnIo -DllBytes $looseDllBytes -Label $fullName
-                    if (-not $looseResAudit.ok) {
-                        $violations.Add($looseResAudit.error)
-                    } else {
-                        $inspectedEngineFromBundle = $true
+                        $violations.Add("Failed to locate .NET single-file bundle inside '$fullName': $($bundle.Error)")
                     }
                 }
             }
+
+            $LiteAuditReport.peFilesAudited = $peAuditedCount
+            $LiteAuditReport.bundleEntriesAudited = $bundleEntryCount
+            $LiteAuditReport.embeddedResourcesAudited = $embResCount
+            $LiteAuditReport.appAssembliesPInvokeAudited = $appPInvokeCount
 
             if (-not $foundLiteExe) {
                 $violations.Add("Expected SyrgridLite.exe was not found inside SyrgridLite-Portable-win-x64.zip.")
-            } elseif (-not $inspectedEngineFromBundle) {
-                $violations.Add("CoreForge.Engine.dll inside SyrgridLite.exe could not be verified at the binary manifest-resource level.")
+            } elseif (-not $foundEngineInBundle) {
+                $violations.Add("CoreForge.Engine.dll was not found inside SyrgridLite.exe single-file bundle (fail-closed).")
             }
 
-            # Inspect build-provenance.json inside Lite ZIP in memory if present
+            # Fail-Closed build-provenance.json check (missing = FAILED)
             $provEntry = $entries | Where-Object { [System.IO.Path]::GetFileName($_.FullName) -ieq "build-provenance.json" } | Select-Object -First 1
-            if ($null -ne $provEntry) {
+            if ($null -eq $provEntry) {
+                $violations.Add("Lite ZIP is missing required build-provenance.json (fail-closed).")
+            } else {
                 $stream = $provEntry.Open()
                 $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
-                try {
-                    $liteProvJson = $reader.ReadToEnd()
-                } finally {
-                    $reader.Dispose()
-                    $stream.Dispose()
-                }
+                try { $liteProvJson = $reader.ReadToEnd() } finally { $reader.Dispose(); $stream.Dispose() }
                 $liteProv = $liteProvJson | ConvertFrom-Json
                 $ed = [string](Get-JsonProp -Object $liteProv -Name "edition" -Default "")
                 $zeroDrv = [bool](Get-JsonProp -Object $liteProv -Name "zeroKernelDriver" -Default $false)
@@ -780,7 +1331,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 
                 $LiteAuditReport.zeroKernelDriverProvenance = ($ed -eq "Lite" -and $zeroDrv -and (-not $workerBundled) -and (-not $pawnBundled))
                 if (-not $LiteAuditReport.zeroKernelDriverProvenance) {
-                    $violations.Add("Lite build-provenance.json flags failed zero-driver attestation.")
+                    $violations.Add("Lite build-provenance.json metadata flags failed zero-driver check.")
                 }
             }
         } finally {
@@ -790,9 +1341,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
         $LiteAuditReport.violations = $violations.ToArray()
         if ($violations.Count -gt 0) {
             $LiteAuditReport.status = "FAILED"
-            foreach ($v in $violations) {
-                $Failures.Add($v)
-            }
+            foreach ($v in $violations) { $Failures.Add($v) }
         } else {
             $LiteAuditReport.status = "PASSED"
         }
@@ -800,7 +1349,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 }
 
 # ==============================================================================
-# Check 3: Host Machine Legacy Vulnerable-Driver Absence Check (Read-Only)
+# Check 3: Host Machine Legacy Vulnerable-Driver Service Check (Read-Only)
 # ==============================================================================
 $LegacyDriverNames = @("WinRing0_1_2_0", "WinRing0", "RTCore64", "InpOutx64")
 $DetectedDriverServices = New-Object System.Collections.Generic.List[object]
@@ -830,25 +1379,26 @@ foreach ($svcName in $LegacyDriverNames) {
 
             if ($linkedToSyrgrid) {
                 $HostDriverFailed = $true
-                $Failures.Add("Vulnerable legacy driver service '$($s.Name)' references a Syrgrid/CoreForge path: '$imgPath'.")
+                $Failures.Add("Legacy vulnerable driver service '$($s.Name)' references a Syrgrid/CoreForge path: '$imgPath'.")
             } else {
-                $Warnings.Add("Third-party legacy driver service '$($s.Name)' is registered on this host (Status=$($s.Status), ImagePath='$imgPath'); confirmed NOT installed by Syrgrid.")
+                $Warnings.Add("Legacy driver service '$($s.Name)' is registered on this host (Status=$($s.Status), ImagePath='$imgPath'); ImagePath does not reference Syrgrid/CoreForge (manual verification recommended).")
             }
         }
     }
 }
 
 $HostDriverReport = [ordered]@{
-    status           = if ($HostDriverFailed) { "FAILED" } elseif ($DetectedDriverServices.Count -gt 0) { "WARN_THIRD_PARTY_PRESENT" } else { "PASSED" }
+    status           = if ($HostDriverFailed) { "FAILED" } elseif ($DetectedDriverServices.Count -gt 0) { "WARN_NON_SYRGRID_PATH_PRESENT" } else { "PASSED" }
     queriedServices  = $LegacyDriverNames
     detectedServices = $DetectedDriverServices.ToArray()
 }
 
 # ==============================================================================
-# Check 4: Optional PresentMon Benchmark Proof & Raw CSV SHA-256 Verification
+# Check 4: Optional PresentMon Benchmark Proof & Raw CSV SHA-256 Integrity Check
 # ==============================================================================
 $ProofReport = [ordered]@{
     status             = "SKIPPED"
+    integrityScopeNote = "ProofSealSha256 is an unkeyed SHA-256 digest verifying report-to-CSV consistency (not a cryptographic anti-forgery signature)."
     proofPath          = $null
     sealValid          = $null
     expectedSealSha256 = $null
@@ -862,16 +1412,12 @@ $ProofReport = [ordered]@{
 
 $NormalizedCsvInputs = New-Object System.Collections.Generic.List[string]
 foreach ($rawCsvArg in @($CsvPaths)) {
-    if ([string]::IsNullOrWhiteSpace($rawCsvArg)) {
-        continue
-    }
+    if ([string]::IsNullOrWhiteSpace($rawCsvArg)) { continue }
     if ((Test-Path -LiteralPath $rawCsvArg) -or ($rawCsvArg.IndexOf(',') -lt 0)) {
         $NormalizedCsvInputs.Add($rawCsvArg.Trim())
     } else {
         foreach ($part in $rawCsvArg.Split(',')) {
-            if (-not [string]::IsNullOrWhiteSpace($part)) {
-                $NormalizedCsvInputs.Add($part.Trim())
-            }
+            if (-not [string]::IsNullOrWhiteSpace($part)) { $NormalizedCsvInputs.Add($part.Trim()) }
         }
     }
 }
@@ -908,7 +1454,7 @@ if ([string]::IsNullOrWhiteSpace($BenchmarkProofJson)) {
             $ProofReport.sealValid = $sealMatches
             if (-not $sealMatches) {
                 $proofFailed = $true
-                $Failures.Add("ProofSealSha256 verification failed (expected $expectedSeal, actual $actualSeal). Tamper detected.")
+                $Failures.Add("ProofSealSha256 mismatch (expected $expectedSeal, actual $actualSeal). Report differs from canonical fields.")
             }
         }
 
@@ -924,20 +1470,10 @@ if ([string]::IsNullOrWhiteSpace($BenchmarkProofJson)) {
         $ProofReport.avgFpsDriftPercent = $repAvgDrift
         $ProofReport.p99LowDriftPercent = $repLowDrift
 
-        if ($verdict -ne "VerifiedReproducible") {
-            $proofFailed = $true
-            $Failures.Add("Benchmark proof verdict is '$verdict' (expected 'VerifiedReproducible').")
-        }
-        if (-not $hasAba) {
-            $proofFailed = $true
-            $Failures.Add("Benchmark proof pack does not form a valid A-B-A baseline sandwich (hasAbaSandwich=false).")
-        }
-        if ($repAvgDrift -gt 5.0 -or $repLowDrift -gt 5.0) {
-            $proofFailed = $true
-            $Failures.Add(("Reported A-B-A baseline drift exceeds 5.0% gate (AvgFpsDrift={0:F2}%, P99LowDrift={1:F2}%)." -f $repAvgDrift, $repLowDrift))
-        }
+        if ($verdict -ne "VerifiedReproducible") { $proofFailed = $true; $Failures.Add("Benchmark proof verdict is '$verdict' (expected 'VerifiedReproducible').") }
+        if (-not $hasAba) { $proofFailed = $true; $Failures.Add("Benchmark proof pack does not form a valid A-B-A baseline sandwich (hasAbaSandwich=false).") }
+        if ($repAvgDrift -gt 5.0 -or $repLowDrift -gt 5.0) { $proofFailed = $true; $Failures.Add(("Reported A-B-A baseline drift exceeds 5.0% gate (AvgFpsDrift={0:F2}%, P99LowDrift={1:F2}%)." -f $repAvgDrift, $repLowDrift)) }
 
-        # Independent run-level A1-B-A2 drift & duplicate hash verification
         $baseTag = ([string](Get-JsonProp -Object $pack -Name "baselineModeTag" -Default "off")).Trim()
         $tunedTag = ([string](Get-JsonProp -Object $pack -Name "tunedModeTag" -Default "")).Trim()
         $baseIndices = New-Object System.Collections.Generic.List[int]
@@ -950,74 +1486,50 @@ if ([string]::IsNullOrWhiteSpace($BenchmarkProofJson)) {
             $rSha = ([string](Get-JsonProp -Object $r -Name "csvSha256" -Default "")).Trim().ToLowerInvariant()
             $rName = [string](Get-JsonProp -Object $r -Name "fileName" -Default "run-$idx.csv")
             if (-not (Test-ValidSha256Hex -Candidate $rSha)) {
-                $proofFailed = $true
-                $Failures.Add("Run '$rName' inside proof pack has an invalid csvSha256.")
+                $proofFailed = $true; $Failures.Add("Run '$rName' inside proof pack has an invalid csvSha256.")
             } elseif (-not $seenRunShas.Add($rSha)) {
-                $proofFailed = $true
-                $Failures.Add("Duplicate csvSha256 detected across runs in proof pack: $rSha.")
+                $proofFailed = $true; $Failures.Add("Duplicate csvSha256 detected across runs in proof pack: $rSha.")
             }
-
             $rTag = ([string](Get-JsonProp -Object $r -Name "modeTag" -Default "")).Trim()
-            if ($rTag -ieq $baseTag) {
-                $baseIndices.Add($idx)
-                $baseRuns.Add($r)
-            } elseif ($rTag -ieq $tunedTag) {
-                $tunedIndices.Add($idx)
-            }
+            if ($rTag -ieq $baseTag) { $baseIndices.Add($idx); $baseRuns.Add($r) }
+            elseif ($rTag -ieq $tunedTag) { $tunedIndices.Add($idx) }
         }
 
         if ($baseRuns.Count -lt 2 -or $tunedIndices.Count -lt 1 -or $baseIndices[0] -ge $tunedIndices[0] -or $baseIndices[$baseIndices.Count - 1] -le $tunedIndices[$tunedIndices.Count - 1]) {
             $proofFailed = $true
             $Failures.Add("Independent run-sequence check failed: runs do not form an A1 -> B -> A2 baseline sandwich.")
         } else {
-            $sumAvg = 0.0
-            $sumLow = 0.0
-            $minAvg = [double]::PositiveInfinity
-            $maxAvg = [double]::NegativeInfinity
-            $minLow = [double]::PositiveInfinity
-            $maxLow = [double]::NegativeInfinity
-
+            $sumAvg = 0.0; $sumLow = 0.0
+            $minAvg = [double]::PositiveInfinity; $maxAvg = [double]::NegativeInfinity
+            $minLow = [double]::PositiveInfinity; $maxLow = [double]::NegativeInfinity
             foreach ($br in $baseRuns) {
                 $a = [double](Get-JsonProp -Object $br -Name "avgFps" -Default 0.0)
                 $l = [double](Get-JsonProp -Object $br -Name "onePercentLowP99Fps" -Default 0.0)
-                $sumAvg += $a
-                $sumLow += $l
-                if ($a -lt $minAvg) { $minAvg = $a }
-                if ($a -gt $maxAvg) { $maxAvg = $a }
-                if ($l -lt $minLow) { $minLow = $l }
-                if ($l -gt $maxLow) { $maxLow = $l }
+                $sumAvg += $a; $sumLow += $l
+                if ($a -lt $minAvg) { $minAvg = $a }; if ($a -gt $maxAvg) { $maxAvg = $a }
+                if ($l -lt $minLow) { $minLow = $l }; if ($l -gt $maxLow) { $maxLow = $l }
             }
-
             $meanAvg = $sumAvg / $baseRuns.Count
             $meanLow = $sumLow / $baseRuns.Count
             $calcAvgDrift = if ($meanAvg -gt 1e-9) { ($maxAvg - $minAvg) / $meanAvg * 100.0 } else { 999.0 }
             $calcLowDrift = if ($meanLow -gt 1e-9) { ($maxLow - $minLow) / $meanLow * 100.0 } else { 999.0 }
-
             if ($calcAvgDrift -gt 5.0001 -or $calcLowDrift -gt 5.0001) {
                 $proofFailed = $true
                 $Failures.Add(("Recomputed A1 vs A2 baseline drift exceeds 5.0% gate (AvgFps={0:F2}%, 1%LowP99={1:F2}%)." -f $calcAvgDrift, $calcLowDrift))
             }
         }
 
-        # Optional Raw PresentMon CSV SHA-256 verification
         if ($NormalizedCsvInputs.Count -gt 0) {
             $resolvedCsvFiles = New-Object System.Collections.Generic.List[string]
             foreach ($csvIn in $NormalizedCsvInputs) {
                 if (Test-Path -LiteralPath $csvIn -PathType Container) {
-                    foreach ($f in @(Get-ChildItem -LiteralPath $csvIn -Filter "*.csv" -File)) {
-                        $resolvedCsvFiles.Add($f.FullName)
-                    }
+                    foreach ($f in @(Get-ChildItem -LiteralPath $csvIn -Filter "*.csv" -File)) { $resolvedCsvFiles.Add($f.FullName) }
                 } elseif (Test-Path -LiteralPath $csvIn -PathType Leaf) {
                     $resolvedCsvFiles.Add((Resolve-Path -LiteralPath $csvIn).ProviderPath)
                 } elseif (Test-Path -Path $csvIn) {
-                    foreach ($f in @(Get-Item -Path $csvIn)) {
-                        if (-not $f.PSIsContainer) {
-                            $resolvedCsvFiles.Add($f.FullName)
-                        }
-                    }
+                    foreach ($f in @(Get-Item -Path $csvIn)) { if (-not $f.PSIsContainer) { $resolvedCsvFiles.Add($f.FullName) } }
                 } else {
-                    $proofFailed = $true
-                    $Failures.Add("Raw PresentMon CSV path not found: '$csvIn'.")
+                    $proofFailed = $true; $Failures.Add("Raw PresentMon CSV path not found: '$csvIn'.")
                 }
             }
 
@@ -1025,39 +1537,19 @@ if ([string]::IsNullOrWhiteSpace($BenchmarkProofJson)) {
             foreach ($csvFile in $resolvedCsvFiles) {
                 $leaf = [System.IO.Path]::GetFileName($csvFile)
                 $actualCsvSha = Get-FileSha256Lower -LiteralPath $csvFile
-
                 $matchedRun = $runs | Where-Object { ([string](Get-JsonProp -Object $_ -Name "fileName" -Default "")) -ieq $leaf } | Select-Object -First 1
                 if ($null -eq $matchedRun) {
-                    $matchedRun = $runs | Where-Object {
-                        Test-ConstantTimeHexEquals -Left ([string](Get-JsonProp -Object $_ -Name "csvSha256" -Default "")) -Right $actualCsvSha
-                    } | Select-Object -First 1
+                    $matchedRun = $runs | Where-Object { Test-ConstantTimeHexEquals -Left ([string](Get-JsonProp -Object $_ -Name "csvSha256" -Default "")) -Right $actualCsvSha } | Select-Object -First 1
                 }
-
                 if ($null -eq $matchedRun) {
-                    $proofFailed = $true
-                    $Failures.Add("Raw CSV '$leaf' ($actualCsvSha) does not match any run in '$resolvedProofPath'.")
-                    $csvResults.Add([ordered]@{
-                        file           = $leaf
-                        actualSha256   = $actualCsvSha
-                        expectedSha256 = $null
-                        matchedRun     = $null
-                        verified       = $false
-                    })
+                    $proofFailed = $true; $Failures.Add("Raw CSV '$leaf' ($actualCsvSha) does not match any run in '$resolvedProofPath'.")
+                    $csvResults.Add([ordered]@{ file = $leaf; actualSha256 = $actualCsvSha; expectedSha256 = $null; matchedRun = $null; verified = $false })
                 } else {
                     $expectedCsvSha = ([string](Get-JsonProp -Object $matchedRun -Name "csvSha256" -Default "")).Trim().ToLowerInvariant()
                     $runOrder = [int](Get-JsonProp -Object $matchedRun -Name "orderIndex" -Default 0)
                     $hashOk = Test-ConstantTimeHexEquals -Left $expectedCsvSha -Right $actualCsvSha
-                    if (-not $hashOk) {
-                        $proofFailed = $true
-                        $Failures.Add("Raw CSV SHA-256 mismatch for '$leaf' (run #$runOrder): expected $expectedCsvSha, actual $actualCsvSha.")
-                    }
-                    $csvResults.Add([ordered]@{
-                        file           = $leaf
-                        actualSha256   = $actualCsvSha
-                        expectedSha256 = $expectedCsvSha
-                        matchedRun     = $runOrder
-                        verified       = $hashOk
-                    })
+                    if (-not $hashOk) { $proofFailed = $true; $Failures.Add("Raw CSV SHA-256 mismatch for '$leaf' (run #$runOrder): expected $expectedCsvSha, actual $actualCsvSha.") }
+                    $csvResults.Add([ordered]@{ file = $leaf; actualSha256 = $actualCsvSha; expectedSha256 = $expectedCsvSha; matchedRun = $runOrder; verified = $hashOk })
                 }
             }
             $ProofReport.csvFilesVerified = $csvResults.ToArray()
@@ -1085,9 +1577,9 @@ if ($JsonOutput) {
     Write-Output ($SummaryObject | ConvertTo-Json -Depth 8)
 } else {
     Write-Host "========================================================================"
-    Write-Host " Syrgrid Independent Release & Benchmark Trust Verifier (Read-Only)"
+    Write-Host " Syrgrid Static Release, Content-Level PE & Integrity Verifier (Read-Only)"
     Write-Host "========================================================================"
-    Write-Host (" PowerShell : {0} | UTC : {1}" -f $SummaryObject.psVersion, $SummaryObject.verifiedAtUtc)
+    Write-Host (" PowerShell : {0} | UTC : {1} | Zero Disk Writes / Zero Assembly.Load" -f $SummaryObject.psVersion, $SummaryObject.verifiedAtUtc)
     Write-Host ""
 
     Write-Host ("[1/4] Release Artifact & SHA256SUMS Integrity : [{0}]" -f $ArtifactsReport.status)
@@ -1101,32 +1593,33 @@ if ($JsonOutput) {
     }
     if ($null -ne $ArtifactsReport.workerPinVerified) {
         $pinTag = if ($ArtifactsReport.workerPinVerified) { "PASS" } else { "FAIL" }
-        Write-Host ("      [{0}] Pro HardwareWorker SHA-256 host pin matches build-provenance.json" -f $pinTag)
+        $hostBinNote = if ($ArtifactsReport.workerPinFoundInHost) { " + matched inside CoreForge.Host.dll" } else { " (build-provenance.json metadata only)" }
+        Write-Host ("      [{0}] Pro HardwareWorker SHA-256 matches build-provenance.json{1}" -f $pinTag, $hostBinNote)
     }
 
     Write-Host ""
-    Write-Host ("[2/4] Syrgrid Lite Physical Zero-Driver Audit : [{0}]" -f $LiteAuditReport.status)
+    Write-Host ("[2/4] Syrgrid Lite Content-Level PE/Bundle Audit : [{0}]" -f $LiteAuditReport.status)
     if ($LiteAuditReport.status -eq "PASSED") {
-        Write-Host ("      [PASS] Inspected {0} ZIP entries read-only: 0 drivers (.sys), 0 HardwareWorker, 0 PawnIO/WinRing0/RTCore64, 0 .pdb/.map/os-catalog.json" -f $LiteAuditReport.entryCount)
+        Write-Host ("      [PASS] Inspected {0} ZIP entries, {1} bundle entries, {2} PEs, {3} embedded resources, {4} app assemblies' P/Invokes in memory: 0 kernel drivers (Subsystem=NATIVE / ntoskrnl), 0 PawnIO/unexpected embedded PEs, 0 injection/driver-install APIs" -f $LiteAuditReport.entryCount, $LiteAuditReport.bundleEntriesAudited, $LiteAuditReport.peFilesAudited, $LiteAuditReport.embeddedResourcesAudited, $LiteAuditReport.appAssembliesPInvokeAudited)
     }
 
     Write-Host ""
-    Write-Host ("[3/4] Host Legacy Vulnerable-Driver Absence   : [{0}]" -f $HostDriverReport.status)
+    Write-Host ("[3/4] Host Legacy Driver Service Path Check      : [{0}]" -f $HostDriverReport.status)
     if ($HostDriverReport.detectedServices.Count -eq 0) {
         Write-Host "      [PASS] 0 legacy vulnerable driver services (WinRing0_1_2_0, RTCore64, InpOutx64) registered on host"
     } else {
         foreach ($ds in @($HostDriverReport.detectedServices)) {
             $dTag = if ($ds.linkedToSyrgrid) { "FAIL" } else { "INFO" }
-            $dNote = if ($ds.linkedToSyrgrid) { "LINKED TO SYRGRID" } else { "Third-party service; NOT installed by Syrgrid" }
+            $dNote = if ($ds.linkedToSyrgrid) { "LINKED TO SYRGRID" } else { "ImagePath does not reference Syrgrid/CoreForge (manual audit recommended)" }
             Write-Host ("      [{0}] Service={1} | Status={2} | {3}" -f $dTag, $ds.name, $ds.status, $dNote)
         }
     }
 
     Write-Host ""
-    Write-Host ("[4/4] PresentMon A-B-A Benchmark Proof Audit  : [{0}]" -f $ProofReport.status)
+    Write-Host ("[4/4] PresentMon A-B-A Benchmark Integrity Check : [{0}]" -f $ProofReport.status)
     if ($ProofReport.status -ne "SKIPPED" -and $null -ne $ProofReport.expectedSealSha256) {
         $sealTag = if ($ProofReport.sealValid) { "PASS" } else { "FAIL" }
-        Write-Host ("      [{0}] ProofSealSha256 : {1}" -f $sealTag, $ProofReport.actualSealSha256)
+        Write-Host ("      [{0}] ProofSealSha256 (unkeyed integrity digest) : {1}" -f $sealTag, $ProofReport.actualSealSha256)
         Write-Host ("      [GATE] Verdict={0} | ABA={1} | AvgDrift={2:F2}% | P99LowDrift={3:F2}%" -f $ProofReport.verdict, $ProofReport.hasAbaSandwich, $ProofReport.avgFpsDriftPercent, $ProofReport.p99LowDriftPercent)
         foreach ($c in @($ProofReport.csvFilesVerified)) {
             $cTag = if ($c.verified) { "PASS" } else { "FAIL" }
@@ -1137,17 +1630,13 @@ if ($JsonOutput) {
     if ($Warnings.Count -gt 0) {
         Write-Host ""
         Write-Host "Warnings:"
-        foreach ($w in $Warnings) {
-            Write-Host "  [WARN] $w"
-        }
+        foreach ($w in $Warnings) { Write-Host "  [WARN] $w" }
     }
 
     if ($Failures.Count -gt 0) {
         Write-Host ""
         Write-Host "Failures:"
-        foreach ($err in $Failures) {
-            Write-Host "  [FAIL] $err"
-        }
+        foreach ($err in $Failures) { Write-Host "  [FAIL] $err" }
     }
 
     Write-Host "------------------------------------------------------------------------"
@@ -1159,8 +1648,4 @@ if ($JsonOutput) {
     Write-Host "========================================================================"
 }
 
-if ($OverallPassed) {
-    exit 0
-} else {
-    exit 1
-}
+if ($OverallPassed) { exit 0 } else { exit 1 }

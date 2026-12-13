@@ -1,0 +1,92 @@
+Syrgrid (CoreForge Studio) Dual-Scope License & End-User License Agreement (EULA)
+Copyright (c) 2026 Syrgrid / CoreForge Studio Authors. All rights reserved.
+
+This repository and its associated release packages are governed by TWO distinct
+scopes so that external security auditors and players can freely inspect and reuse
+our verification tools while Syrgrid's closed-source desktop software remains
+legally protected and covered by clear hardware/OS disclaimers.
+
+================================================================================
+SECTION A — OPEN-SOURCE VERIFICATION TOOLS & TRANSPARENT SPECS (MIT LICENSE)
+================================================================================
+
+Applies EXCLUSIVELY to files located under:
+  - tools/Verify-SyrgridTrust.ps1 (and other scripts under tools/)
+  - open-specs/ (declarative tuning rule manifests and JSON schemas)
+  - Public documentation text under docs/ and README*.md
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of these open verification scripts, specification files, and documentation
+(the "Open Verification Materials"), to deal in the Open Verification Materials
+without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the Open
+Verification Materials, and to permit persons to whom the Open Verification
+Materials are furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Open Verification Materials.
+
+THE OPEN VERIFICATION MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE OPEN VERIFICATION MATERIALS.
+
+================================================================================
+SECTION B — SYRGRID PRO & SYRGRID LITE BINARIES (PROPRIETARY EULA)
+================================================================================
+
+Applies to all compiled executables, installers, libraries, assets, and bundled
+binaries distributed as "Syrgrid", "Syrgrid Pro", "Syrgrid Lite", or
+"CoreForge Studio" (collectively, the "Software").
+
+1. Grant of License (Free Preview / Community Distribution)
+   Subject to this Agreement, you are granted a limited, non-exclusive,
+   non-transferable, revocable license to download, install, and run unmodified
+   copies of the Software on Windows computers you own or control for personal,
+   non-commercial benchmarking, gaming, and system tuning. Redistribution of
+   modified binaries, commercial resale, or bundling inside third-party software
+   repacks without prior written consent is prohibited.
+
+2. Ownership & Intellectual Property
+   All rights, title, and interest in and to the Software remain exclusively
+   with the Syrgrid / CoreForge Studio Authors. Except as permitted by
+   applicable law, you may not decompile, reverse engineer, or extract
+   proprietary scheduling heuristics, hardware lookup tables, or embedded
+   assets for competing products. Third-party open-source and system components
+   included with the Software are governed by their respective licenses as
+   disclosed in THIRD-PARTY-NOTICES.md.
+
+3. Hardware Tuning, BIOS / Firmware, & OS Modification Risks
+   YOU EXPRESSLY ACKNOWLEDGE AND AGREE THAT:
+   (a) Overclocking, undervolting (Curve Optimizer / Curve Shaper / V-F curves),
+       memory timing tuning, power-limit changes, and writing firmware/BIOS
+       parameters (AMD SMU / AMD_ACPI / Intel MSR / NVIDIA NVAPI) carry inherent
+       risks of system instability, data corruption, boot failure (requiring
+       Clear CMOS / BIOS Flashback), or hardware degradation/damage.
+   (b) Windows registry/power/scheduling changes and OS reinstall staging
+       operate on critical system configuration and storage partitions. You are
+       solely responsible for backing up important data prior to use.
+   (c) Syrgrid does NOT host, distribute, or vouch for any operating system
+       images. Any local or user-supplied OS image imported into the BYO-ISO
+       workbench is solely the responsibility of the user.
+
+4. Anti-Cheat & Game Publisher Policy Disclaimer
+   Syrgrid uses public Windows user-mode scheduling APIs (such as CPU Sets and
+   process/thread priority) and official vendor driver APIs without DLL
+   injection or game memory access. HOWEVER, SYRGRID IS NOT ENDORSED, CERTIFIED,
+   OR AFFILIATED WITH ANY ANTI-CHEAT VENDOR OR GAME PUBLISHER (INCLUDING ACE,
+   RIOT VANGUARD, EASY ANTI-CHEAT, OR BATTLEYE). Anti-cheat policies may change
+   at any time without notice; using scheduling or tuning tools with protected
+   games is strictly at your own risk.
+
+5. Disclaimer of Warranty & Limitation of Liability
+   THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY
+   KIND, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, OR GUARANTEED FPS GAINS.
+   TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+   SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING HARDWARE DAMAGE,
+   DATA LOSS, SYSTEM UNBOOTABILITY, OR GAME ACCOUNT PENALTIES) ARISING OUT OF
+   OR IN CONNECTION WITH THE USE OR INABILITY TO USE THE SOFTWARE.

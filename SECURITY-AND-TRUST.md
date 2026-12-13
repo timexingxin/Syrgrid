@@ -1,14 +1,14 @@
 <p><kbd><a href="./README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./SECURITY-AND-TRUST.en.md">English</a></p>
 
-# Syrgrid (v1.7.2) 安全架构、权限边界与可核验信任说明
+# Syrgrid (v1.8.3) 安全架构、权限边界与可核验信任说明
 
-本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio `v1.7.2`）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名状态。
+本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio `v1.8.3`）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名与开源验证层状态。
 
 ---
 
 ## 1. 双版本安全边界对比：Syrgrid Lite（零内核驱动）vs Syrgrid Pro（签名 PawnIO）
 
-为满足大众游戏玩家对“零内核驱动、零开箱提权、反作弊友好”的刚性需求，同时保留硬件极客对底层超频与微调的控制力，Syrgrid 提供**物理级隔离**的两个独立发行版（全系桌面客户端原生内置简体中文 / English 实时切换）：
+为满足大众游戏玩家对「零内核驱动、零开箱提权、纯用户态调度」的需求，同时保留硬件极客对底层超频与微调的控制力，Syrgrid 提供**物理级隔离**的两个独立发行版（全系桌面客户端原生内置简体中文 / English 实时切换）：
 
 | 安全维度 | Syrgrid Lite（零内核驱动大众版） | Syrgrid Pro（硬件极客完整版） |
 |---|---|---|
@@ -65,13 +65,14 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
    - 所有写入前均强制生成 `"gpu-oc"` 时间戳预写快照；开启开机自动应用时由 `StartupGpuGuard` 施加 **45 秒观察窗 TDR（掉驱动/崩溃）熔断**（45 秒内若异常重启则下次启动自动跳过写入）；风扇自定义曲线强制执行 `>=85°C` 安全升温护栏，并在程序退出或重置时自动将风扇控制权交还显卡 VBIOS。
    - Syrgrid Lite 在编译期与服务端白名单双重隔离，不会加载或触发 `gpu.oc.*` 任何接口与 `StartupGpuGuard`。
 4. **Windows 注册表与系统配置**：
-   - **游戏核心调度**：**不注入 DLL、不 Hook DirectX/Vulkan、不读写游戏进程内存**；仅调用公开 Win32/NT 调度接口（`SetProcessDefaultCpuSets`、`SetThreadIdealProcessorEx`、`SetPriorityClass` 等）及可选的 `HKLM\...\Image File Execution Options\<Game>\PerfOptions`（停用或卸载时自动按备份精准还原）。
+   - **游戏核心调度**：**不注入 DLL、不 Hook DirectX/Vulkan、不读写游戏进程内存**；仅调用公开 Win32/NT 调度接口（`SetProcessDefaultCpuSets`、`SetThreadIdealProcessorEx`、`SetPriorityClass` 等）及可选的 `HKLM\...\Image File Execution Options\<Game>\PerfOptions`（停用或卸载时自动按备份精准还原）。**反作弊说明**：工具未经任何反作弊厂商（ACE / Vanguard / EAC / BattlEye 等）官方认证或背书，具体政策以游戏厂商现行条款为准，使用风险由用户自行承担。
    - **系统内核调优**：所有写入均强制先生成 DryRun 差异预览并在 `%LOCALAPPDATA%\CoreForgeStudio\snapshots\` 保存时间戳 JSON 预写快照，支持一键回滚。
    - **计划任务**：仅在用户开启“开机自启”或执行跨重启自动超频时，在 `\CoreForgeStudio\` 目录下注册任务；卸载时完整清理。
-5. **系统重装与驱动连续性工作台（仅 Syrgrid Pro）**：
-   - **两阶段物理隔离与高危确认门禁**：枚举物理磁盘与分区后自动拦截外置 USB 移动磁盘、`< 32 GB` 小分区与锁定 BitLocker 卷，强制将系统镜像下载、驱动备份与暂存载荷隔离至非目标 NTFS 缓存分区（`<缓存盘>:\SyrgridOSWorkspace`），严禁与即将格式化的目标安装盘同盘。
-   - **无损预置与一键回滚**：第一阶段预置前自动备份原始 `EasyRC.INI` 为 `EasyRC.INI.syrgrid.bak`，支持一键撤销回滚并精确清理所有由 Syrgrid 注入的 `bin\AddDrive\DrvX64` INF 目录与 `$OEM$` 无人值守文件；第二阶段启动 `EasyRCV3.exe` 强制要求勾选数据格式化确认并手动输入目标盘口令（如 `FORMAT C:`）。
-   - **驱动导出与镜像校验**：仅调用系统自带 `pnputil.exe`、`netsh.exe` 与 `dism.exe`（`ArgumentList` 参数化调用，无命令拼接）；内置系统下载器支持 HTTP `Range` 断点续传，并对配置了 `SHA-256` 的镜像执行流式校验，哈希不匹配时自动删除隔离分片。
+5. **BYO-ISO 系统重装辅助与驱动连续性工作台（仅 Syrgrid Pro）**：
+   - **合规与来源原则（零改版镜像 / 零公共 KMS）**：Syrgrid **不托管、不内置、不分发也不担保任何第三方修改版或精简版 Windows 镜像**；默认仅保留微软官方原版槽位指引与用户自备本地 `.iso/.wim/.esd` 导入。系统授权模块仅提供只读 Windows SLC 授权状态查询与官方设置入口，绝不内置任何公共第三方 KMS 服务器。
+   - **两阶段物理隔离与高危确认门禁**：枚举物理磁盘与分区后自动拦截外置 USB 移动磁盘、`< 32 GB` 小分区与锁定 BitLocker 卷，强制将本地导入镜像、驱动备份与暂存载荷隔离至非目标 NTFS 缓存分区（`<缓存盘>:\SyrgridOSWorkspace`），严禁与即将格式化的目标安装盘同盘。
+   - **无损预置与一键回滚**：第一阶段预置前自动备份原始 `EasyRC.INI` 为 `EasyRC.INI.syrgrid.bak`，支持一键撤销回滚并精确清理所有由 Syrgrid 注入的 `bin\AddDrive\DrvX64` INF 目录与 `$OEM$` 无人值守文件；第二阶段启动强制要求勾选数据格式化确认并手动输入目标盘口令（如 `FORMAT C:`）。
+   - **驱动导出与 HTTPS 校验**：仅调用系统自带 `pnputil.exe`、`netsh.exe` 与 `dism.exe`（`ArgumentList` 参数化调用，无命令拼接）；自定义镜像下载器强制要求 `https://`（拒绝明文 `http://`）并执行反 SSRF 校验，支持配置 `SHA-256` 后的流式校验，哈希不匹配时自动删除隔离分片。
 
 ---
 
@@ -80,7 +81,9 @@ Syrgrid 涉及底层硬件传感器、CPU/DDR5 超频参数与 Windows 调度策
 Syrgrid **不包含任何遥测统计、埋点上报、崩溃日志自动上传或账号跟踪代码**。应用仅在以下三种明确场景发起受限 HTTPS 请求：
 
 1. **检查更新**：访问 `https://api.github.com/repos/timexingxin/Syrgrid/releases/latest`（可在“设置 -> 软件更新”关闭启动自动检查）。
-2. **应用内更新与系统镜像下载**：仅允许从官方 GitHub Releases 域名或白名单公开镜像下载；**强制关闭无校验自动重定向**，逐跳校验重定向目标为 HTTPS 白名单域名；镜像下载**强制要求 64 位 SHA-256 校验**（配套 `SYRGM1` 离线签名清单验签与自定义镜像 DNS 私网/回环反 SSRF 拦截）；提权状态下将更新脚本暂存于仅管理员可写的 `%PROGRAMDATA%\CoreForgeStudio\Updates\` 目录。
+2. **应用内更新与用户自定义 HTTPS 镜像下载**：
+   - **应用内更新**仅允许官方 GitHub Releases 域名，关闭无校验自动重定向，逐跳验证目标为白名单 HTTPS 域名，并强制校验 64 位 `SHA-256`（配套 `SYRGM1` 离线签名清单验签与签后连续性守卫）；提权状态下将更新脚本暂存于仅管理员可写的 `%PROGRAMDATA%\CoreForgeStudio\Updates\` 目录。
+   - **用户自定义 BYO-ISO 镜像直链**（仅在用户主动填写并点击下载时发起）：强制要求 `https://`（禁止明文 `http://`），关闭自动重定向并逐跳执行 DNS 私网/回环/云元数据反 SSRF 拦截；若用户配置了官方 64 位 `SHA-256` 则在下载完成后强制流式比对并在不匹配时自动删除分片。
 3. **WebView2 缺失兜底**：若内嵌引导组件不可用，仅从微软官方 `https://go.microsoft.com/fwlink/p/?LinkId=2124703` 拉取并在执行前通过 `WinVerifyTrust` 校验其由 `Microsoft Corporation` 签署。
 
 完全离线环境下，Syrgrid 的所有本地监测、调度、调优与超频功能均可正常运行。
@@ -97,25 +100,21 @@ Syrgrid **不包含任何遥测统计、埋点上报、崩溃日志自动上传�
 
 ---
 
-## 7. 用户独立核验指南（PowerShell）
+## 7. 用户独立核验指南（MIT 开源零加载内容级 PE 审计脚本）
 
-下载发布包后，您可在不运行程序的前提下独立完成以下验证：
+下载发布包后，您可在**不运行主程序、不写盘、不向 CLR 加载待检程序集**的前提下，直接运行仓库 MIT 开源的纯内存静态 PE 审计脚本：
 
 ```powershell
-# 1. 核对官方 Release 附带的 SHA256SUMS.txt（按所下载版本选择对应文件）
-Get-FileHash -Algorithm SHA256 .\SyrgridLite-Portable-win-x64.zip, .\Syrgrid-Setup-win-x64.exe, .\Syrgrid-Portable-win-x64.zip -ErrorAction SilentlyContinue
+# 1. 运行纯内存内容级 PE / Bundle / 托管资源 / 导入表静态核验脚本（拒绝路径穿越，缺件 Fail-Closed，无法靠改名绕过）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 
-# 2. 检查可执行文件 Authenticode 签名状态（配置签名证书后应为 Status = Valid）
+# 2. 查阅公开透明的 Lite 系统调优声明式清单（open-specs/lite-safe-tweaks-manifest.json）与第三方开源许可（THIRD-PARTY-NOTICES.md）
+
+# 3. 检查可执行文件 Authenticode 签名状态（配置签名证书后应为 Status = Valid）
 Get-AuthenticodeSignature .\SyrgridLite.exe, .\CoreForge.Host.exe, .\worker\CoreForge.HardwareWorker.exe -ErrorAction SilentlyContinue
-
-# 3. 验证 Syrgrid Lite 零内核驱动与零 HardwareWorker（应输出 0 条匹配）
-Get-ChildItem -Recurse -File | Where-Object { $_.Name -match 'HardwareWorker|PawnIO|WinRing0|IntelMSR|RyzenSMU' }
 
 # 4. 核查本机 PawnIO 官方签名驱动（仅 Syrgrid Pro 按需使用）
 Get-AuthenticodeSignature "C:\Program Files\PawnIO\PawnIOLib.dll" -ErrorAction SilentlyContinue
-
-# 5. 确认本机未注册高危 WinRing0 服务
-Get-Service -Name "WinRing0_1_2_0" -ErrorAction SilentlyContinue
 ```
 
-您也可以在运行前将安装包哈希提交至 VirusTotal 进行多引擎公开交叉查验，并在防火墙中禁止 `SyrgridLite.exe` / `CoreForge.Host.exe` 联网以离线验证其全部本地功能。
+您也可以在运行前将安装包哈希提交至 VirusTotal 进行多引擎公开交叉查验，并在防火墙中禁止 `SyrgridLite.exe` / `CoreForge.Host.exe` 联网以离线验证其全部本地功能。许可证与硬件免责条款请参阅同目录 `LICENSE`。

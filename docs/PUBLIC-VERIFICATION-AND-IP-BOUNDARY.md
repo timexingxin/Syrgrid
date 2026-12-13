@@ -1,6 +1,6 @@
 <p><kbd><a href="../README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./PUBLIC-VERIFICATION-AND-IP-BOUNDARY.en.md">English</a></p>
 
-# Syrgrid (v1.7.2) 公开可核验信任证据、代码签名运维手册与商业知识产权（IP）边界规范
+# Syrgrid (v1.8.3) 公开可核验信任证据、代码签名运维手册与商业知识产权（IP）边界规范
 
 Syrgrid 是面向桌面与移动端玩家的**闭源商业级硬件调优与游戏调度软件**（并规划构建未来的玩家预设与基准验证社区）。对于需要管理员权限或底层硬件交互的闭源系统工具，“要求用户盲目信任”与“被迫开源核心商业算法”均为不可接受的极端。
 
@@ -24,7 +24,7 @@ Syrgrid 是面向桌面与移动端玩家的**闭源商业级硬件调优与游�
 | **2. CPU / DDR5 底层硬件调优** | 公开唯一使用的开源签名驱动 **PawnIO** 及其 SHA-256 指纹、Intel 13 个公开架构级白名单 MSR 地址（`0x150`–`0x651`）与锁位禁写规则（禁写 `0x610[63]` / `0x1A2[30]`）、写前快照路径、45 秒开机崩溃熔断机制（`cpu-applying.sentinel`）与电压/温度安全上限。 | 严禁公开 **经校准的 AMD RSMU / MP1 私有命令映射表**、**`AMD_ACPI` APCB 固件对象 ID 编码字典与离散值转换表**（构建脚本强制剔除磁盘 `smu-co-table*.json`）、DDR5 自动阶梯小参合成算法权重及硅片体质打分模型。 |
 | **3. 原生显卡超频与温控** | 公开纯用户态双通道架构（仅调用系统已安装且经 NVIDIA 签名的 `nvapi64.dll` 与 `nvml.dll`，零 `RTCore64.sys`）、`>= 85°C` 强制 `100%` 满转硬件保护、退出交还 VBIOS 机制、`100%` 锁上限卡向下限功原理及 45 秒 `StartupGpuGuard` TDR 熔断事件号（Event ID `4101 / 14 / 153`）。 | 严禁公开未文档化的底层接口查询序号表、跨代架构偏移自适应补偿内部实现细节与 V-F 曲线自动寻优内部启发式策略。 |
 | **4. 客户端防篡改、前端载荷与商业授权** | 公开双进程权限隔离架构（`CoreForge.Host` vs `HardwareWorker`）、命名管道 `BUILTIN\Administrators` + `NT AUTHORITY\SYSTEM` DACL 边界、宿主绑定 Worker 二进制 SHA-256 机制、诚实披露 `EmbeddedWebUi.pak` 内存加载与离线逆向物理边界、离线非对称签名校验体制（`ES256` 公钥验签思想）。 | 严禁公开 **`EmbeddedWebUi.pak` 每构建动态密钥掩码与派生源码细节**、商业 IL 混淆器配置规则（`-ObfuscatorCommand` 策略文件）、授权与官方社区预设签发服务的**私钥（Private Keys）、吊销指纹算法及后端许可证签发代码**。 |
-| **5. 构建产物、测试报告与基准证明** | 公开每个发行包的 `SHA256SUMS.txt`、`build-provenance.json`（含 Git Commit、SDK、硬化标记、全文件 SHA-256）、Lite 版零驱动构建断言逻辑、`1,350+` 自动化测试分类统计与 CI 通过率证明、PresentMon 报告 JSON Schema 及原始 CSV SHA-256 校验脚本。 | 严禁在发行包中夹带 `.pdb` 调试符号、`.xml` 注释文档、前端 `.map` SourceMap、本机开发路径映射或测试工程内部业务源码。 |
+| **5. 构建产物、测试报告与基准证明** | 公开每个发行包的 `SHA256SUMS.txt`、`build-provenance.json`（含 Git Commit、SDK、硬化标记、全文件 SHA-256）、Lite 版零驱动构建断言逻辑、`1,500+` 自动化测试分类统计与 CI 通过率证明、PresentMon 报告 JSON Schema 及原始 CSV SHA-256 校验脚本。 | 严禁在发行包中夹带 `.pdb` 调试符号、`.xml` 注释文档、前端 `.map` SourceMap、本机开发路径映射或测试工程内部业务源码。 |
 
 ---
 
@@ -59,8 +59,8 @@ Syrgrid 是面向桌面与移动端玩家的**闭源商业级硬件调优与游�
   - `IntelMSR.bin`（仅 Pro，`PawnIO.Modules 0.2.12`）：`30a5a302283de1e080dfee99e686eca91d7e53e911095cb91a320fb961f1ce12`
 - **构建溯源清单字段规范**：每次运行 `build-portable.ps1`、`build-installer.ps1` 或 `build-lite.ps1` 均自动生成 UTF-8 无 BOM 的 `SHA256SUMS.txt` 与 `build-provenance.json`，其中 Pro 版 `workerSha256PinnedInHost` 字段精确记录编译进 `CoreForge.Host.exe` 内部的 `worker\CoreForge.HardwareWorker.exe` SHA-256 值，审计人员可直接运行 `(Get-FileHash .\worker\CoreForge.HardwareWorker.exe -Algorithm SHA256).Hash.ToLower()` 与 `build-provenance.json` 交叉核对，验证磁盘子进程防替换绑定生效。
 
-### 2.4 `1,350+` 自动化测试套件分类统计与 CI 摘要证明机制
-在不公开业务源码的前提下，Syrgrid 通过两套测试工程（`CoreForge.Core.Tests` 与 `CoreForge.Engine.Tests`，共 **70+ 个专项测试类、800+ 个 `[Fact]`/`[Theory]` 测试入口、运行时展开 `1,350+` 条独立自动化断言用例**）覆盖全部安全护栏与硬件边界。每次正式发版可在 Release 附件中随 `build-provenance.json` 一并公开脱敏的 **CI 测试通过率摘要（Test Summary Attestation）**：
+### 2.4 `1,500+` 自动化测试套件分类统计与 CI 摘要证明机制
+在不公开业务源码的前提下，Syrgrid 通过两套测试工程（`CoreForge.Core.Tests` 与 `CoreForge.Engine.Tests`，共 **70+ 个专项测试类、800+ 个 `[Fact]`/`[Theory]` 测试入口、运行时展开 `1,500+` 条独立自动化断言用例**）覆盖全部安全护栏与硬件边界。每次正式发版可在 Release 附件中随 `build-provenance.json` 一并公开脱敏的 **CI 测试通过率摘要（Test Summary Attestation）**：
 
 | 测试域类别 | 覆盖的核心验证内容 | 代表性测试套件标识（仅公开分类名） |
 |---|---|---|
