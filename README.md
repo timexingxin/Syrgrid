@@ -150,9 +150,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 ## 游戏专调（《三角洲行动》&amp;《CS2》）与可独立核验信任体系
 
-`v1.8.1` 全系支持 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），带来 **Syrgrid Lite v1.8.1 全栈信任与功能大修** 与 **S1 凝锋 2.0（`V7` rev `3`）** 升级，集成独立 **「游戏专调」双游戏专属工作台（《三角洲行动》&amp;《CS2》）**（全库受 `1,495` 项 Release 自动化契约与安全回归用例门禁保护：`931` Core + `564` Engine）：
+`v1.8.1` 全系支持 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），带来 **Syrgrid Lite v1.8.1 全栈信任与 Round-2 闭环大修**、**`StrictExclusiveLeadCore` 绝对排他主核** 与 **S1 凝锋 2.0（`V7` rev `3`）** 升级，集成独立 **「游戏专调」双游戏专属工作台（《三角洲行动》&amp;《CS2》）**（全库受 `1,519` 项 Release 自动化契约与安全回归用例门禁保护：`946` Core + `573` Engine）：
 
-- **Syrgrid Lite v1.8.1 二进制零 `PawnIO` 门禁 &amp; S1 凝锋 2.0**：Lite 编译启用 `SYRGRID_LITE` 并强制 `dotnet clean` 隔离增量产物（便携包体积收紧至 `72.50 MB`），`build-lite.ps1` 与 `Verify-SyrgridTrust.ps1` 解析 `SyrgridLite.exe` 单文件 Bundle 内嵌 `CoreForge.Engine.dll` 并在只读隔离进程断言 `0` 个 `*PawnIO*` 资源；`FlexCoreSelectionSource.GlobalPool = 3` 保留用户全局核心池，统一 `ReadRulesForEdition()` 运行时净化（夹紧 `RealTime -> High`），接入 `summarizeLiteSteps` 零虚假成功汇总与跨版本 `Mutex.TryOpenExisting` 共存提醒；扩充 Battle.net / EA App / Ubisoft Connect / Xbox GamePass 扫描、`%TEMP%` 24h 活跃保护、移除可写着色器缓存 Defender 排除项及 `S1 凝锋 2.0`（双 CCD CCD1 隔离、`DisablePriorityBoost` 解耦、`SoftCorridor`、450ms 共享进程快照与数据驱动 `AntiCheatTouchPolicy`）。
+- **Syrgrid Lite v1.8.1 Fail-Closed 二进制零 `PawnIO` 门禁、`StrictExclusiveLeadCore` 与 S1 凝锋 2.0**：Lite 编译启用 `SYRGRID_LITE` 并强制 `dotnet clean`（便携包体积 `72.55 MB`），`build-lite.ps1` 与 `Verify-SyrgridTrust.ps1` 扫描 ZIP 内所有单文件 `.exe` 提取 `CoreForge.Engine.dll`（`2,785,280` bytes）并在 Fail-Closed 子进程断言 `^LOADED:CoreForge\.Engine$` 与 `0` 个 `*PawnIO*` 资源；新增 `StrictExclusiveLeadCore` 绝对排他主核隔离、`SyrgridOwner` IFEO 归属校验与禁止外部删键复活、`LenientFlexCoreSelectionSourceJsonConverter` 容错与 JSON 二级恢复；修复 `GlobalPool` 仅在 `isCustomPlan === true` 生效、Lite《CS2》/《三角洲》模式与快照保留、对称双 CCX（`3600`/`3700X`）前后端一致排除、`4C4T` 软围栏避让主核、`6C` 后台下限、笔记本默认不锁 `0.50 ms` 持久时钟与回滚还原、无障碍 bit-0 活动位保留（`507`/`123`/`59`）、动态焦点刷新共存提醒以及英文窄屏换行与 `>= 4.5:1` 浅色对比度。
 - **《CS2》一键 12 项程序专属驱动优化（Pro &amp; Lite）**：严格针对 `cs2.exe` 独立 NVAPI DRS 档案写入 12 项旧版驱动配置（不影响系统全局或其他任何游戏），含 **普通固定刷新屏（垂直同步关）** 与 **G-SYNC 兼容屏（兼容 G-SYNC + 垂直同步开）** 双分支、纹理过滤「高性能 / 性能」切换、驱动低延迟设为关交由游戏内 NVIDIA Reflex 接管，支持 12 项实时回读核验、写前快照回滚、一键还原驱动默认及拓扑感知的 `cs2.exe` 核心调度联动（规则保存成功后再触发热隔离），不额外添加未要求的启动项或游戏配置改动。
 - **《三角洲行动》ACE 安全版一键优化 &amp; DLSS 4.5 模型选择（Pro &amp; Lite）**：提供 ACE 安全版系统低延迟预设（`0.500ms` 时钟、窗口化直通、键鼠最短延迟、网卡 TCP 低延迟，严格排除高危系统项；待机内存清理默认关闭按需手动触发）、自动联动纯用户态「柔光 3.0 / 双擎 2.0」核心调度与动态热隔离、静态 `ReservedCpuSets` 冲突一键清零；基于官方 NVAPI DRS（`0x10E41DF3`）直写 5 档 **DLSS 4 / 4.5 模型预设**（`Latest` / `Preset M` / `Preset K` / `Preset L` / `Default`），绝不篡改游戏 `.ini` 或替换 `.dll`，配套 16 项可勾选/可复制竞技画面核对清单。
 - **NVIDIA App 两项配套设置融合（Pro &amp; Lite 双游戏页同步）**：在《三角洲行动》与《CS2》页面同步内置 NVIDIA App 两项关键检查（① `设置 → 功能 / 连接智能体和应用 → 关闭「允许 AI 智能体控制 NVIDIA App」`；② `系统 → 性能 → 开启「自动调优」安全扫描`），联动一键关闭 NVIDIA App 自动改画质并支持跨卡实时勾选同步。
@@ -176,9 +176,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 | 发行资产 | 文件名 | 大小 | 下载直链（v1.8.1） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.92 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Setup-win-x64.exe) | `4f2fb0b8430a747d9cdd7eccfc013803f20eeb97e83e27d86284d8a7e28a2666` |
-| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.27 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Portable-win-x64.zip) | `f4ea7cba42dd7cd63c5eac33e716cb64a8b55c90ef4f2f677791f920818eedbe` |
-| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.50 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/SyrgridLite-Portable-win-x64.zip) | `2fc0e1d95059ac258d6948e66a20b4744a16d3303eca6626c0b80280a5a4ac98` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.97 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Setup-win-x64.exe) | `95b47576d36bcf8b04eff3738da8d79e1a1291c85899bc8e59af7c29af712190` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.32 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/Syrgrid-Portable-win-x64.zip) | `4a7a065bffc8f966bd1063d294d9007a0c19c3edcbe017a3fb0246725dae003f` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.55 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.1/SyrgridLite-Portable-win-x64.zip) | `4354abca093972396beda357d41556dccde80c3c2afd3580f41e89fd106209d2` |
 
 下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 
