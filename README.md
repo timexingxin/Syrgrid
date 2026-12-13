@@ -152,7 +152,7 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 `v1.8.2` 全系支持 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），全面升级 **主线程独占核「严格纯 `CpuSets` 单核零漂移」&amp; 排除 CPU 0**、完成 **双轮底层安全与可靠性审计全量闭环**，并集成独立 **「游戏专调」双游戏专属工作台（《三角洲行动》&amp;《CS2》）**（全库受 `1,523` 项 Release 自动化契约与安全回归用例门禁保护：`947` Core + `576` Engine）：
 
-- **主线程独占核「严格纯 `CpuSets` 单核零漂移」与双轮审计闭环（`v1.8.2`）**：新增严格纯 `CpuSets` 单核独占模式（按整颗物理核维度校验全部 SMT 同胞线程已从 Worker 池完整剥离，低核数或无合格逃生核平台自动安全降级至共享公共工作池），Pro 与 Lite 侧栏「核心池」同步联动并支持互斥/混合态清晰回显；完成写前原值 WAL 全链路原子闭环（含进程、线程软绑、线程硬绑与启动壳热切换真实游戏 PID 窗口期）、Lite 全量执行层 `ForbidHardBind` 零硬亲和硬门禁（杜绝残留配置触发硬绑，批量策略更新保留已停用规则且不覆盖全局核心池）、热重绑代次失效校验以及结构化实况回执（退出游戏实时清零旧 PID/TID）；Fail-Closed 二进制验证确认 Lite 便携包（`72.57 MB`）含 `0` 个 `.sys`、`0` 个 `HardwareWorker` 与 `0` 个 `*PawnIO*` 资源。
+- **主线程独占核「严格纯 `CpuSets` 单核零漂移」与双轮审计闭环（`v1.8.2`）**：新增严格纯 `CpuSets` 单核独占模式（按整颗物理核维度校验全部 SMT 同胞线程已从 Worker 池完整剥离，低核数或无合格逃生核平台自动安全降级至共享公共工作池），Pro 与 Lite 侧栏「核心池」同步联动并支持互斥/混合态清晰回显；完成写前原值 WAL 全链路原子闭环（含进程、线程软绑、线程硬绑与启动壳热切换真实游戏 PID 窗口期）、Lite 全量执行层 `ForbidHardBind` 零硬亲和硬门禁（杜绝残留配置触发硬绑，批量策略更新保留已停用规则且不覆盖全局核心池）、热重绑代次失效校验以及结构化实况回执（退出游戏实时清零旧 PID/TID）；Fail-Closed 二进制验证确认 Lite 便携包（`72.56 MB`）含 `0` 个 `.sys`、`0` 个 `HardwareWorker` 与 `0` 个 `*PawnIO*` 资源。
 - **《CS2》一键 12 项程序专属驱动优化（Pro &amp; Lite）**：严格针对 `cs2.exe` 独立 NVAPI DRS 档案写入 12 项旧版驱动配置（不影响系统全局或其他任何游戏），含 **普通固定刷新屏（垂直同步关）** 与 **G-SYNC 兼容屏（兼容 G-SYNC + 垂直同步开）** 双分支、纹理过滤「高性能 / 性能」切换、驱动低延迟设为关交由游戏内 NVIDIA Reflex 接管，支持 12 项实时回读核验、写前快照回滚、一键还原驱动默认及拓扑感知的 `cs2.exe` 核心调度联动（规则保存成功后再触发热隔离），不额外添加未要求的启动项或游戏配置改动。
 - **《三角洲行动》ACE 安全版一键优化 &amp; DLSS 4.5 模型选择（Pro &amp; Lite）**：提供 ACE 安全版系统低延迟预设（`0.500ms` 时钟、窗口化直通、键鼠最短延迟、网卡 TCP 低延迟，严格排除高危系统项；待机内存清理默认关闭按需手动触发）、自动联动纯用户态「柔光 3.0 / 双擎 2.0」核心调度与动态热隔离、静态 `ReservedCpuSets` 冲突一键清零；基于官方 NVAPI DRS（`0x10E41DF3`）直写 5 档 **DLSS 4 / 4.5 模型预设**（`Latest` / `Preset M` / `Preset K` / `Preset L` / `Default`），绝不篡改游戏 `.ini` 或替换 `.dll`，配套 16 项可勾选/可复制竞技画面核对清单。
 - **NVIDIA App 两项配套设置融合（Pro &amp; Lite 双游戏页同步）**：在《三角洲行动》与《CS2》页面同步内置 NVIDIA App 两项关键检查（① `设置 → 功能 / 连接智能体和应用 → 关闭「允许 AI 智能体控制 NVIDIA App」`；② `系统 → 性能 → 开启「自动调优」安全扫描`），联动一键关闭 NVIDIA App 自动改画质并支持跨卡实时勾选同步。
@@ -176,9 +176,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 | 发行资产 | 文件名 | 大小 | 下载直链（v1.8.2） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `186.01 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/Syrgrid-Setup-win-x64.exe) | `fea8292027e82f15686cc9bc0615d3b13d97236f74f6aa71bbbfee5fcd96b53b` |
-| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.34 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/Syrgrid-Portable-win-x64.zip) | `ca6b05bf0fdeae9a098b7d7cc6a111a9d6a4efc6f432e3dcb7a4dc0b8c7d1275` |
-| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.57 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/SyrgridLite-Portable-win-x64.zip) | `5a89672e9541e32647ffe47a0a2f498bd1d7699722afa5895d17844e79ca0d0b` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `186.01 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/Syrgrid-Setup-win-x64.exe) | `06103f31df0011a0a93b99c03201d21443a622cf6423bc23289e243b4d441551` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.34 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/Syrgrid-Portable-win-x64.zip) | `3c652ecb40d6fd831fa1b4faac384726da9992b76e4110720181e8daa90a33ad` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `72.56 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.2/SyrgridLite-Portable-win-x64.zip) | `f977d019b76297a586dde983a9c1233e821c933f4d0ded3a6035a7647fbfe8bf` |
 
 下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 
