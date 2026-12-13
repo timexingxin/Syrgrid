@@ -150,9 +150,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 ## 游戏专调（《三角洲行动》&amp;《CS2》）与可独立核验信任体系
 
-`v1.8.0` 全系支持 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），升级 **X3 穹顶 3.0 &amp; G0 柔光 3.0 调度架构** 与 **4 项 P0 底层可靠性闭环**，集成独立 **「游戏专调」双游戏专属工作台（《三角洲行动》&amp;《CS2》）**（全库受 `1,467` 项 Release 自动化契约与安全回归用例门禁保护：`920` Core + `547` Engine）：
+`v1.8.0` 全系支持 **简体中文 / English 全栈实时双语界面**（覆盖 Pro、Lite、系统托盘与单文件安装器，首次启动自动按系统语言适配），升级 **X3 穹顶 3.0 &amp; G0 柔光 3.0 调度架构** 与 **Round-3 21 项底层可靠性闭环（`G1–G10`）**，集成独立 **「游戏专调」双游戏专属工作台（《三角洲行动》&amp;《CS2》）**（全库受 `1,480` 项 Release 自动化契约与安全回归用例门禁保护：`927` Core + `553` Engine）：
 
-- **X3 穹顶 3.0 / G0 柔光 3.0 与 4 项 P0 底层可靠性闭环**：Vanguard 全生命周期零 `OpenThread` 覆盖 `VALORANT` 与 `League of Legends`（含应用、孤儿线程水合、柔光切换与退出恢复）；Step 3 / 3b 仅在 `EnsureRuleProcessDefaultCpuSetsMatchesNoLock` OS 回读验证通过后释放旧线程绑定，缩域失败自动回滚；三态 `CaptureState` 捕获与 `MemoryPriority` 对称还原 + IFEO 4-DWORD 写前快照局部回滚；全通道真实 `GetProcessDefaultCpuSets` / `GetProcessAffinityMask` OS 回读核验并向前端透传 `FlexRuntimeDiagnosticsDto` 诊断状态。
+- **X3 穹顶 3.0 / G0 柔光 3.0 与 Round-3 21 项底层可靠性闭环**：Vanguard 全生命周期零 `OpenThread` 覆盖 `VALORANT`、`League of Legends` 与未识别存活进程（单一受控 `Win32.OpenThread` 追踪封装）；原子域状态机严格在真实 OS 回读通过后推进，缩域失败仅在匹配先验窄域时保留（否则回滚至已验证宽域），扩域先核验再释放 Tier-3 绑定；严格三态 `CaptureState` + 4 元组线程身份单句柄修复防 TOCTOU + 首次硬绑定 `OriginalThreadAffinityMask` / `MemoryPriority` / `ThreadPowerThrottling` 对称还原；IFEO 4-DWORD 与原始值 WAL 先落盘再改系统；新增 `FlexCoreSelectionSource`（`LegacyUnknown` / `Auto` / `Explicit`）保持 `NormalizeStoredRule` 纯只读并支持 `flex.rules.preview` 实时预览与 `FullCorePassThrough` 真实 `(CpuSets ∩ AffinityMask)` 回读核验。
 - **《CS2》一键 12 项程序专属驱动优化（Pro &amp; Lite）**：严格针对 `cs2.exe` 独立 NVAPI DRS 档案写入 12 项旧版驱动配置（不影响系统全局或其他任何游戏），含 **普通固定刷新屏（垂直同步关）** 与 **G-SYNC 兼容屏（兼容 G-SYNC + 垂直同步开）** 双分支、纹理过滤「高性能 / 性能」切换、驱动低延迟设为关交由游戏内 NVIDIA Reflex 接管，支持 12 项实时回读核验、写前快照回滚、一键还原驱动默认及拓扑感知的 `cs2.exe` 核心调度联动（规则保存成功后再触发热隔离），不额外添加未要求的启动项或游戏配置改动。
 - **《三角洲行动》ACE 安全版一键优化 &amp; DLSS 4.5 模型选择（Pro &amp; Lite）**：提供 ACE 安全版系统低延迟预设（`0.500ms` 时钟、窗口化直通、键鼠最短延迟、网卡 TCP 低延迟，严格排除高危系统项；待机内存清理默认关闭按需手动触发）、自动联动纯用户态「柔光 3.0 / 双擎 2.0」核心调度与动态热隔离、静态 `ReservedCpuSets` 冲突一键清零；基于官方 NVAPI DRS（`0x10E41DF3`）直写 5 档 **DLSS 4 / 4.5 模型预设**（`Latest` / `Preset M` / `Preset K` / `Preset L` / `Default`），绝不篡改游戏 `.ini` 或替换 `.dll`，配套 16 项可勾选/可复制竞技画面核对清单。
 - **NVIDIA App 两项配套设置融合（Pro &amp; Lite 双游戏页同步）**：在《三角洲行动》与《CS2》页面同步内置 NVIDIA App 两项关键检查（① `设置 → 功能 / 连接智能体和应用 → 关闭「允许 AI 智能体控制 NVIDIA App」`；② `系统 → 性能 → 开启「自动调优」安全扫描`），联动一键关闭 NVIDIA App 自动改画质并支持跨卡实时勾选同步。
@@ -176,9 +176,9 @@ Syrgrid Lite 与 Syrgrid Pro 同源构建并在同一官方 Release 发布，**�
 
 | 发行资产 | 文件名 | 大小 | 下载直链（v1.8.0） | SHA-256 校验值 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.79 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/Syrgrid-Setup-win-x64.exe) | `283d71cf63ae42cb32f45757be590a0ab0cd65f636fcc6c26a8ac071b878690b` |
-| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.13 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/Syrgrid-Portable-win-x64.zip) | `72f2a3faf507af9d0e0e935c1740ee179a0d3565af760a0288955343011789ec` |
-| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `75.33 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/SyrgridLite-Portable-win-x64.zip) | `784107ebe733be81a7feb58d578ac39bce653aea50ff314c45772bf0d99e282d` |
+| **Pro 单文件安装包（完整工作台）** | `Syrgrid-Setup-win-x64.exe` | `185.87 MB` | [下载安装包](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/Syrgrid-Setup-win-x64.exe) | `21e89d26e59909c07fde10d4a16e9a826002023a10df0b855377c7ee13082b86` |
+| **Pro 绿色免安装版（完整工作台）** | `Syrgrid-Portable-win-x64.zip` | `113.22 MB` | [下载 Pro 绿色版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/Syrgrid-Portable-win-x64.zip) | `72f1332610132b74559be10d6455ab0d3c1d6c6cbd8b628f24bfbe73f469e2f5` |
+| **Lite 零内核驱动版（大众首选）** | `SyrgridLite-Portable-win-x64.zip` | `75.39 MB` | [下载 Lite 零驱动版](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.0/SyrgridLite-Portable-win-x64.zip) | `a38c7472dcd38a7d67a9c7ba01f0cada280d2f077bfbf99b41f7af501a1f4d01` |
 
 下载后可在运行前通过 Windows PowerShell 独立校验 `SHA-256`、验证 Lite 压缩包零内核驱动条目并确认本机未注册高危驱动服务：
 
