@@ -1,8 +1,8 @@
 <p><kbd><a href="./README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./SECURITY-AND-TRUST.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid (v1.7.1) Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
+# Syrgrid (v1.7.2) Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
 
-This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio `v1.7.1`) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, and current Authenticode signing posture.
+This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio `v1.7.2`) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, and current Authenticode signing posture.
 
 ---
 
