@@ -13,7 +13,7 @@
 
 <p>
   <a href="https://syrgrid.vercel.app"><strong>官方网站</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.4"><strong>下载 v1.8.4</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.5"><strong>下载 v1.8.5</strong></a> &nbsp;·&nbsp;
   <a href="./SECURITY-AND-TRUST.md"><strong>安全与信任披露</strong></a> &nbsp;·&nbsp;
   <a href="./tools/Verify-SyrgridTrust.ps1"><strong>MIT 静态 PE 审计脚本</strong></a> &nbsp;·&nbsp;
   <a href="./open-specs/lite-safe-tweaks-manifest.json"><strong>公开 Lite 调优清单</strong></a>
@@ -50,7 +50,7 @@
 2. **反作弊政策免责**：Syrgrid 绝不向游戏进程注入 DLL、不 Hook 渲染管线、不读写游戏进程内存，仅调用 Windows 公开用户态调度与官方驱动接口。**但本工具未经任何反作弊厂商（ACE / Vanguard / EAC / BattlEye 等）官方认证或背书**；各厂商策略随时可能变更，使用调度功能的风险由用户自行承担。
 3. **硬件超频与固件风险（仅 Pro）**：CPU 负压/功耗墙、显卡超频与 DDR5 时序调整受个体硅片体质与散热限制，可能导致不稳定、蓝屏或无法开机（需 Clear CMOS 恢复）。所有底层写入均需用户主动操作并留存写前快照。
 4. **合规原则（零改版系统镜像 / 零公共 KMS）**：Syrgrid **不托管、不分发也不担保任何第三方修改版 Windows 镜像**（Pro 重装辅助仅支持微软官方原版指引与用户自备本地 ISO），且**彻底移除所有公共/自定义 KMS 激活与 `/skms` 路径**（前端系统授权面板仅提供只读 Windows SLC 状态查询与官方激活设置入口；Pro 后端仅保留受永久授权防降级护栏保护的本地诊断与可选正版零售/OEM 密钥接口）。
-5. **内部验证范围说明**：当前 `1,549` 项自动化测试与代码复查均为开发团队内部回归验证结果，尚未附带第三方机构审计报告；外人可通过下方 MIT 开源静态 PE 审计脚本、`ProcMon` 与 VirusTotal 独立核验发行包行为。
+5. **内部验证范围说明**：当前 `1,559` 项自动化测试与代码复查均为开发团队内部回归验证结果，尚未附带第三方机构审计报告；外人可通过下方 MIT 开源静态 PE 审计脚本、`ProcMon` 与 VirusTotal 独立核验发行包行为。
 
 ---
 
@@ -72,16 +72,16 @@
 
 ---
 
-## 4. 下载 `v1.8.4` 与离线独立校验
+## 4. 下载 `v1.8.5` 与离线独立校验
 
-> 所有发行包均来自 [GitHub Releases `v1.8.4`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.4)，内附 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`SECURITY-AND-TRUST.md`、`SHA256SUMS.txt` 与 `build-provenance.json`。
+> 所有发行包均来自 [GitHub Releases `v1.8.5`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.5)，内附 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`SECURITY-AND-TRUST.md`、`SHA256SUMS.txt` 与 `build-provenance.json`。
 
 | 发行资产 | 适用人群 | 大小 | SHA-256 校验值 | 下载直链 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（免 UAC） | `72.61 MB` | `c6dff0bcf15ef94d2c0d1de91c117d914da1f82aa84fc668969c52cf271372a9` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/SyrgridLite-Portable-win-x64.zip) |
-| **Syrgrid Pro 单文件安装包** | 硬件玩家 / 完整工作台 | `186.05 MB` | `dfeed6deb1774554e842efb799e9bf1260c16ee3a22457d1d56f9b74739c4075` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/Syrgrid-Setup-win-x64.exe) |
-| **Syrgrid Pro 绿色免安装版** | U 盘便携 / 免安装体验 | `113.39 MB` | `3a5bdf10df13ee092cb9068cf6995cec9a0a6eeafdffc15fc68019f75368212e` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/Syrgrid-Portable-win-x64.zip) |
-| **统一校验清单** | 离线对账 | `286 B` | `6b40310bac401eee3d052c2898fbc4af86adf9e5c722bb1cb7e515fe2acdab50` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/SHA256SUMS.txt) |
+| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（免 UAC） | `72.61 MB` | `32b72a92a186e4745afa2cd922d3e9256452c2326a9b29e828a53fd62f9cb373` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/SyrgridLite-Portable-win-x64.zip) |
+| **Syrgrid Pro 单文件安装包** | 硬件玩家 / 完整工作台 | `186.06 MB` | `7472a0b4886eaefc43366e45a434b88ff1da63466ef412635ea90ef16a1c1e21` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/Syrgrid-Setup-win-x64.exe) |
+| **Syrgrid Pro 绿色免安装版** | U 盘便携 / 免安装体验 | `113.40 MB` | `03e6a866190e52366f8d446ed66977372a79a7a73d4b4fbd462f3d87e483c827` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/Syrgrid-Portable-win-x64.zip) |
+| **统一校验清单** | 离线对账 | `286 B` | `741b743df4eec78b8cd3c69106cf327ae0f4411d9867f0f6466d3f33582e4642` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/SHA256SUMS.txt) |
 
 - **内嵌第三方签名组件固定 SHA-256（执行前均经 `WinVerifyTrust` 核验）**：
   - `MicrosoftEdgeWebview2Setup.exe`（`CN=Microsoft Corporation`）：`32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4`

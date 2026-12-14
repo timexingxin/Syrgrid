@@ -13,7 +13,7 @@
 
 <p>
   <a href="https://syrgrid.vercel.app"><strong>Website</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.4"><strong>Download v1.8.4</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.5"><strong>Download v1.8.5</strong></a> &nbsp;·&nbsp;
   <a href="./SECURITY-AND-TRUST.en.md"><strong>Security &amp; Trust</strong></a> &nbsp;·&nbsp;
   <a href="./tools/Verify-SyrgridTrust.ps1"><strong>MIT Static PE Auditor</strong></a> &nbsp;·&nbsp;
   <a href="./open-specs/lite-safe-tweaks-manifest.json"><strong>Open Lite Tweaks Manifest</strong></a>
@@ -50,7 +50,7 @@ On modern heterogeneous CPUs (AMD single/dual-CCD 3D V-Cache and Intel 12th–15
 2. **Anti-Cheat Disclaimer**: Syrgrid never injects DLLs, never hooks rendering pipelines, and never reads or writes game process memory; it relies strictly on documented Windows user-mode scheduling and official vendor driver APIs. **However, Syrgrid is not endorsed, certified, or affiliated with any anti-cheat vendor (ACE, Riot Vanguard, EAC, BattlEye).** Anti-cheat policies may change without notice; using scheduling tools with protected games is strictly at your own risk.
 3. **Hardware & Firmware Risk (Pro Only)**: CPU undervolting/power limits, GPU overclocking, and DDR5 timing tuning depend on individual silicon quality and cooling and may cause instability or boot failures requiring Clear CMOS. All hardware writes are user-initiated and preceded by local snapshots.
 4. **Compliance Policy (Zero Modded OS Images / Zero KMS Activation)**: Syrgrid **never hosts, bundles, redistributes, or vouches for third-party modified Windows images** (the Pro reinstall helper accepts official Microsoft BYO-ISOs / user-supplied local images only) and **has completely removed all public/custom KMS activation and `/skms` execution paths** (the UI license panel provides read-only Windows SLC inspection with a link to Windows Activation Settings; Pro retains only a guarded local diagnostic and optional genuine retail/OEM key backend interface protected against overwriting permanent licenses).
-5. **Internal Verification Scope**: The `1,549` automated tests and code reviews cited in release notes reflect internal engineering verification rather than a published third-party audit report. External reviewers can independently inspect released archives using the MIT-licensed static PE auditor below, Sysinternals `ProcMon`, and VirusTotal.
+5. **Internal Verification Scope**: The `1,559` automated tests and code reviews cited in release notes reflect internal engineering verification rather than a published third-party audit report. External reviewers can independently inspect released archives using the MIT-licensed static PE auditor below, Sysinternals `ProcMon`, and VirusTotal.
 
 ---
 
@@ -72,16 +72,16 @@ On modern heterogeneous CPUs (AMD single/dual-CCD 3D V-Cache and Intel 12th–15
 
 ---
 
-## 4. Download `v1.8.4` & Offline Static Verification
+## 4. Download `v1.8.5` & Offline Static Verification
 
-> Official binaries are published via [GitHub Releases `v1.8.4`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.4). Every archive includes `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SECURITY-AND-TRUST.md`, `SHA256SUMS.txt`, and `build-provenance.json`.
+> Official binaries are published via [GitHub Releases `v1.8.5`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.5). Every archive includes `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SECURITY-AND-TRUST.md`, `SHA256SUMS.txt`, and `build-provenance.json`.
 
 | Release Asset | Target Audience | Size | SHA-256 Checksum | Download |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Lite (Zero-Driver)** | Most competitive gamers (no startup UAC) | `72.61 MB` | `c6dff0bcf15ef94d2c0d1de91c117d914da1f82aa84fc668969c52cf271372a9` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/SyrgridLite-Portable-win-x64.zip) |
-| **Syrgrid Pro Installer** | Full hardware & benchmark workbench | `186.05 MB` | `dfeed6deb1774554e842efb799e9bf1260c16ee3a22457d1d56f9b74739c4075` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/Syrgrid-Setup-win-x64.exe) |
-| **Syrgrid Pro Portable** | USB / portable evaluation | `113.39 MB` | `3a5bdf10df13ee092cb9068cf6995cec9a0a6eeafdffc15fc68019f75368212e` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/Syrgrid-Portable-win-x64.zip) |
-| **Unified Checksums** | Offline verification | `286 B` | `6b40310bac401eee3d052c2898fbc4af86adf9e5c722bb1cb7e515fe2acdab50` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.4/SHA256SUMS.txt) |
+| **Syrgrid Lite (Zero-Driver)** | Most competitive gamers (no startup UAC) | `72.61 MB` | `32b72a92a186e4745afa2cd922d3e9256452c2326a9b29e828a53fd62f9cb373` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/SyrgridLite-Portable-win-x64.zip) |
+| **Syrgrid Pro Installer** | Full hardware & benchmark workbench | `186.06 MB` | `7472a0b4886eaefc43366e45a434b88ff1da63466ef412635ea90ef16a1c1e21` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/Syrgrid-Setup-win-x64.exe) |
+| **Syrgrid Pro Portable** | USB / portable evaluation | `113.40 MB` | `03e6a866190e52366f8d446ed66977372a79a7a73d4b4fbd462f3d87e483c827` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/Syrgrid-Portable-win-x64.zip) |
+| **Unified Checksums** | Offline verification | `286 B` | `741b743df4eec78b8cd3c69106cf327ae0f4411d9867f0f6466d3f33582e4642` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.5/SHA256SUMS.txt) |
 
 - **Pinned Embedded Third-Party Signed Binaries (verified via `WinVerifyTrust` prior to execution)**:
   - `MicrosoftEdgeWebview2Setup.exe` (`CN=Microsoft Corporation`): `32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4`
