@@ -79,6 +79,7 @@ namespace SyrgridTrustAudit
         public bool IsPe64;
         public ushort Subsystem;
         public bool IsManaged;
+        public string PublicKeyToken;
         public string[] NativeImportDlls;
         public string[] NativeImportFunctions;
         public string[] PInvokeModules;
@@ -168,12 +169,46 @@ namespace SyrgridTrustAudit
             if (rva == 0) return -1;
             for (int i = 0; i < sections.Length; i++)
             {
-                uint size = Math.Max(sections[i].VirtualSize, sections[i].SizeOfRawData);
-                if (rva >= sections[i].VirtualAddress && rva < sections[i].VirtualAddress + size)
+                uint rawSize = sections[i].SizeOfRawData;
+                if (rawSize > 0 && rva >= sections[i].VirtualAddress && rva < sections[i].VirtualAddress + rawSize)
                 {
                     long off = (long)sections[i].PointerToRawData + (rva - sections[i].VirtualAddress);
                     if (off >= 0 && off <= int.MaxValue) return (int)off;
                 }
+            }
+            return -1;
+        }
+
+        private static string ComputePublicKeyTokenHex(byte[] blob, int offset, int length)
+        {
+            if (blob == null || offset < 0 || length <= 0 || offset + length > blob.Length) return "";
+            using (var sha1 = SHA1.Create())
+            {
+                var hash = sha1.ComputeHash(blob, offset, length);
+                if (hash.Length < 8) return "";
+                var sb = new StringBuilder(16);
+                for (int i = hash.Length - 1; i >= hash.Length - 8; i--)
+                    sb.Append(hash[i].ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        private static int ReadCompressedUInt(byte[] b, ref int pos, int maxEnd)
+        {
+            if (pos >= maxEnd || pos >= b.Length) return -1;
+            byte first = b[pos++];
+            if ((first & 0x80) == 0) return first;
+            if ((first & 0xC0) == 0x80)
+            {
+                if (pos >= maxEnd || pos >= b.Length) return -1;
+                return ((first & 0x3F) << 8) | b[pos++];
+            }
+            if ((first & 0xE0) == 0xC0)
+            {
+                if (pos + 2 >= maxEnd || pos + 2 >= b.Length) return -1;
+                int v = ((first & 0x1F) << 24) | (b[pos] << 16) | (b[pos + 1] << 8) | b[pos + 2];
+                pos += 3;
+                return v;
             }
             return -1;
         }
@@ -200,6 +235,7 @@ namespace SyrgridTrustAudit
         {
             var result = new PeInspectionResult
             {
+                PublicKeyToken = "",
                 NativeImportDlls = new string[0],
                 NativeImportFunctions = new string[0],
                 PInvokeModules = new string[0],
@@ -378,6 +414,7 @@ namespace SyrgridTrustAudit
 
             int tablesOff = -1, tablesSize = 0;
             int stringsOff = -1, stringsSize = 0;
+            int blobOff = -1, blobSize = 0;
 
             for (int i = 0; i < numStreams && p + 8 <= mdOff + mdSize; i++)
             {
@@ -400,6 +437,11 @@ namespace SyrgridTrustAudit
                 {
                     stringsOff = mdOff + (int)sOff;
                     stringsSize = (int)sSize;
+                }
+                else if (sName == "#Blob")
+                {
+                    blobOff = mdOff + (int)sOff;
+                    blobSize = (int)sSize;
                 }
             }
 
@@ -500,6 +542,23 @@ namespace SyrgridTrustAudit
                 if (idx == 0) return string.Empty;
                 return ReadUtf8Z(data, stringsOff + (int)idx, stringsEnd);
             };
+
+            // Read Assembly (0x20) PublicKeyToken from #Blob heap
+            if (counts[0x20] >= 1 && blobOff >= 0 && blobSize > 0)
+            {
+                int asmRow = tableStart[0x20];
+                uint pkIdx = (blobIdx == 4) ? ReadU32(data, asmRow + 16) : ReadU16(data, asmRow + 16);
+                if (pkIdx > 0 && pkIdx < (uint)blobSize)
+                {
+                    int bPos = blobOff + (int)pkIdx;
+                    int blobEnd = Math.Min(data.Length, blobOff + blobSize);
+                    int pkLen = ReadCompressedUInt(data, ref bPos, blobEnd);
+                    if (pkLen > 0 && bPos + pkLen <= blobEnd)
+                    {
+                        result.PublicKeyToken = ComputePublicKeyTokenHex(data, bPos, pkLen);
+                    }
+                }
+            }
 
             // Read ModuleRef (0x1A) names (1-based)
             string[] moduleRefs = new string[counts[0x1A] + 1];
@@ -674,7 +733,11 @@ namespace SyrgridTrustAudit
 
                     try
                     {
-                        if (size > 0 && size <= 128L * 1024L * 1024L && offset >= 0)
+                        if (size > 128L * 1024L * 1024L || size < 0 || offset < 0)
+                        {
+                            entryInfo.Error = "Bundle entry size or offset out of safe audit bounds (max 128 MB, fail-closed)";
+                        }
+                        else if (size > 0)
                         {
                             byte[] raw = null;
                             if (compressedSize > 0)
@@ -706,11 +769,8 @@ namespace SyrgridTrustAudit
 
                             if (raw != null)
                             {
-                                bool isAppAssembly =
-                                    leaf.StartsWith("CoreForge.", StringComparison.OrdinalIgnoreCase) ||
-                                    leaf.StartsWith("Syrgrid", StringComparison.OrdinalIgnoreCase) ||
-                                    !leaf.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
-                                entryInfo.Pe = InspectPe(raw, isAppAssembly);
+                                // Inspect embedded resources on EVERY bundle PE regardless of assembly filename (prevents rename bypass)
+                                entryInfo.Pe = InspectPe(raw, true);
 
                                 if (!string.IsNullOrEmpty(pinLower) &&
                                     (string.Equals(leaf, "CoreForge.Host.dll", StringComparison.OrdinalIgnoreCase) ||
@@ -734,6 +794,234 @@ namespace SyrgridTrustAudit
             res.Entries = entries.ToArray();
             return res;
         }
+
+        public static byte[] ExtractEmbeddedResourceFromBundle(byte[] exeBytes, string assemblyLeafName, string resourceNameSuffix)
+        {
+            if (exeBytes == null || exeBytes.Length < 64) return null;
+            int sigIdx = IndexOfBytes(exeBytes, SingleFileBundleSig);
+            if (sigIdx < 8) return null;
+            long bundleOffset = BitConverter.ToInt64(exeBytes, sigIdx - 8);
+            if (bundleOffset <= 0 || bundleOffset >= exeBytes.Length - 20) return null;
+
+            var candidateAsms = new List<byte[]>();
+            using (var ms = new MemoryStream(exeBytes, false))
+            using (var br = new BinaryReader(ms, Encoding.UTF8, true))
+            {
+                ms.Position = bundleOffset;
+                uint major = br.ReadUInt32();
+                br.ReadUInt32();
+                int count = br.ReadInt32();
+                br.ReadString();
+                if (major >= 2)
+                {
+                    br.ReadInt64(); br.ReadInt64(); br.ReadInt64(); br.ReadInt64(); br.ReadUInt64();
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    long offset = br.ReadInt64();
+                    long size = br.ReadInt64();
+                    long compressedSize = (major >= 6) ? br.ReadInt64() : 0L;
+                    br.ReadByte();
+                    string relPath = br.ReadString();
+                    string leaf = Path.GetFileName(relPath);
+                    bool nameMatch = string.IsNullOrEmpty(assemblyLeafName)
+                        ? (leaf.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && size >= 1024L * 1024L)
+                        : string.Equals(leaf, assemblyLeafName, StringComparison.OrdinalIgnoreCase);
+                    if (!nameMatch) continue;
+                    if (size <= 0 || size > 320L * 1024L * 1024L || offset < 0) continue;
+                    byte[] asmBytes = null;
+                    if (compressedSize > 0)
+                    {
+                        if (offset + compressedSize > exeBytes.Length) continue;
+                        using (var cmp = new MemoryStream(exeBytes, (int)offset, (int)compressedSize, false))
+                        using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
+                        using (var outMs = new MemoryStream((int)size))
+                        {
+                            def.CopyTo(outMs);
+                            asmBytes = outMs.ToArray();
+                        }
+                    }
+                    else
+                    {
+                        if (offset + size > exeBytes.Length) continue;
+                        asmBytes = new byte[size];
+                        Buffer.BlockCopy(exeBytes, (int)offset, asmBytes, 0, (int)size);
+                    }
+                    if (asmBytes != null) candidateAsms.Add(asmBytes);
+                }
+            }
+
+            foreach (var asmBytes in candidateAsms)
+            {
+                byte[] found = TryExtractManagedResource(asmBytes, resourceNameSuffix);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private static byte[] TryExtractManagedResource(byte[] asmBytes, string resourceNameSuffix)
+        {
+            if (asmBytes == null || asmBytes.Length < 64) return null;
+            if (asmBytes[0] != 0x4D || asmBytes[1] != 0x5A) return null;
+            uint peOffU = ReadU32(asmBytes, 0x3C);
+            if (peOffU > (uint)(asmBytes.Length - 24)) return null;
+            int peOff = (int)peOffU;
+            if (asmBytes[peOff] != 0x50 || asmBytes[peOff + 1] != 0x45 || asmBytes[peOff + 2] != 0 || asmBytes[peOff + 3] != 0) return null;
+
+            ushort numSections = ReadU16(asmBytes, peOff + 6);
+            ushort optSize = ReadU16(asmBytes, peOff + 20);
+            int optOff = peOff + 24;
+            ushort magic = ReadU16(asmBytes, optOff);
+            bool is64 = (magic == 0x20B);
+            int ddOff = optOff + (is64 ? 0x70 : 0x60);
+            int secOff = optOff + optSize;
+            var sections = new SectionHeader[numSections];
+            for (int i = 0; i < numSections; i++)
+            {
+                int s = secOff + i * 40;
+                sections[i] = new SectionHeader
+                {
+                    VirtualSize = ReadU32(asmBytes, s + 8),
+                    VirtualAddress = ReadU32(asmBytes, s + 12),
+                    SizeOfRawData = ReadU32(asmBytes, s + 16),
+                    PointerToRawData = ReadU32(asmBytes, s + 20)
+                };
+            }
+
+            uint clrRva = ReadU32(asmBytes, ddOff + 14 * 8);
+            int clrOff = RvaToOffset(clrRva, sections);
+            if (clrOff < 0 || clrOff + 72 > asmBytes.Length) return null;
+            uint mdRva = ReadU32(asmBytes, clrOff + 8);
+            uint mdSize = ReadU32(asmBytes, clrOff + 12);
+            uint resRva = ReadU32(asmBytes, clrOff + 24);
+            uint resSize = ReadU32(asmBytes, clrOff + 28);
+            int mdOff = RvaToOffset(mdRva, sections);
+            int resOff = RvaToOffset(resRva, sections);
+            if (mdOff < 0 || resOff < 0 || resSize < 4) return null;
+            if (ReadU32(asmBytes, mdOff) != 0x424A5342u) return null;
+
+            uint verLen = ReadU32(asmBytes, mdOff + 12);
+            int p = mdOff + 16 + (int)verLen + 2;
+            ushort numStreams = ReadU16(asmBytes, p);
+            p += 2;
+            int tablesOff = -1, tablesSize = 0, stringsOff = -1, stringsSize = 0;
+            for (int i = 0; i < numStreams && p + 8 <= mdOff + (int)mdSize; i++)
+            {
+                uint sOff = ReadU32(asmBytes, p);
+                uint sSize = ReadU32(asmBytes, p + 4);
+                p += 8;
+                int nameStart = p;
+                while (p < mdOff + (int)mdSize && asmBytes[p] != 0) p++;
+                string sName = Encoding.ASCII.GetString(asmBytes, nameStart, p - nameStart);
+                p++;
+                int pad = (p - mdOff) & 3;
+                if (pad != 0) p += (4 - pad);
+                if (sName == "#~" || sName == "#-") { tablesOff = mdOff + (int)sOff; tablesSize = (int)sSize; }
+                else if (sName == "#Strings") { stringsOff = mdOff + (int)sOff; stringsSize = (int)sSize; }
+            }
+            if (tablesOff < 0 || stringsOff < 0) return null;
+
+            byte heapSizes = asmBytes[tablesOff + 6];
+            int strIdx = ((heapSizes & 0x01) != 0) ? 4 : 2;
+            int guidIdx = ((heapSizes & 0x02) != 0) ? 4 : 2;
+            int blobIdx = ((heapSizes & 0x04) != 0) ? 4 : 2;
+            ulong validMask = ReadU64(asmBytes, tablesOff + 8);
+            int tp = tablesOff + 24;
+            uint[] counts = new uint[64];
+            for (int t = 0; t < 64; t++)
+            {
+                if (((validMask >> t) & 1UL) != 0) { counts[t] = ReadU32(asmBytes, tp); tp += 4; }
+            }
+
+            int ciTypeDefOrRef = CodedIndexSize(counts, 2, 0x02, 0x01, 0x1B);
+            int ciHasConstant = CodedIndexSize(counts, 2, 0x04, 0x08, 0x17);
+            int ciHasCustomAttr = CodedIndexSize(counts, 5, 0x06, 0x04, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x00, 0x0E, 0x17, 0x14, 0x11, 0x1A, 0x1B, 0x20, 0x23, 0x26, 0x27, 0x28, 0x2A, 0x2C, 0x2B);
+            int ciHasFieldMarshal = CodedIndexSize(counts, 1, 0x04, 0x08);
+            int ciHasDeclSecurity = CodedIndexSize(counts, 2, 0x02, 0x06, 0x20);
+            int ciMemberRefParent = CodedIndexSize(counts, 3, 0x02, 0x01, 0x1A, 0x06, 0x1B);
+            int ciHasSemantics = CodedIndexSize(counts, 1, 0x14, 0x17);
+            int ciMethodDefOrRef = CodedIndexSize(counts, 1, 0x06, 0x0A);
+            int ciMemberForwarded = CodedIndexSize(counts, 1, 0x04, 0x06);
+            int ciImplementation = CodedIndexSize(counts, 2, 0x26, 0x23, 0x27);
+            int ciCustomAttrType = CodedIndexSize(counts, 3, 0x06, 0x0A);
+            int ciResolutionScope = CodedIndexSize(counts, 2, 0x00, 0x1A, 0x23, 0x01);
+
+            int[] rowSizes = new int[0x29];
+            rowSizes[0x00] = 2 + strIdx + guidIdx * 3;
+            rowSizes[0x01] = ciResolutionScope + strIdx * 2;
+            rowSizes[0x02] = 4 + strIdx * 2 + ciTypeDefOrRef + TableIndexSize(counts, 0x04) + TableIndexSize(counts, 0x06);
+            rowSizes[0x03] = TableIndexSize(counts, 0x04);
+            rowSizes[0x04] = 2 + strIdx + blobIdx;
+            rowSizes[0x05] = TableIndexSize(counts, 0x06);
+            rowSizes[0x06] = 4 + 2 + 2 + strIdx + blobIdx + TableIndexSize(counts, 0x08);
+            rowSizes[0x07] = TableIndexSize(counts, 0x08);
+            rowSizes[0x08] = 2 + 2 + strIdx;
+            rowSizes[0x09] = TableIndexSize(counts, 0x02) + ciTypeDefOrRef;
+            rowSizes[0x0A] = ciMemberRefParent + strIdx + blobIdx;
+            rowSizes[0x0B] = 2 + ciHasConstant + blobIdx;
+            rowSizes[0x0C] = ciHasCustomAttr + ciCustomAttrType + blobIdx;
+            rowSizes[0x0D] = ciHasFieldMarshal + blobIdx;
+            rowSizes[0x0E] = 2 + ciHasDeclSecurity + blobIdx;
+            rowSizes[0x0F] = 2 + 4 + TableIndexSize(counts, 0x02);
+            rowSizes[0x10] = 4 + TableIndexSize(counts, 0x04);
+            rowSizes[0x11] = blobIdx;
+            rowSizes[0x12] = TableIndexSize(counts, 0x02) + TableIndexSize(counts, 0x14);
+            rowSizes[0x13] = TableIndexSize(counts, 0x14);
+            rowSizes[0x14] = 2 + strIdx + ciTypeDefOrRef;
+            rowSizes[0x15] = TableIndexSize(counts, 0x02) + TableIndexSize(counts, 0x17);
+            rowSizes[0x16] = TableIndexSize(counts, 0x17);
+            rowSizes[0x17] = 2 + strIdx + blobIdx;
+            rowSizes[0x18] = 2 + TableIndexSize(counts, 0x06) + ciHasSemantics;
+            rowSizes[0x19] = TableIndexSize(counts, 0x02) + ciMethodDefOrRef * 2;
+            rowSizes[0x1A] = strIdx;
+            rowSizes[0x1B] = blobIdx;
+            rowSizes[0x1C] = 2 + ciMemberForwarded + strIdx + TableIndexSize(counts, 0x1A);
+            rowSizes[0x1D] = 4 + TableIndexSize(counts, 0x04);
+            rowSizes[0x1E] = 4 + 4;
+            rowSizes[0x1F] = 4;
+            rowSizes[0x20] = 4 + 2 * 4 + 4 + blobIdx + strIdx * 2;
+            rowSizes[0x21] = 4;
+            rowSizes[0x22] = 12;
+            rowSizes[0x23] = 2 * 4 + 4 + blobIdx * 2 + strIdx * 2;
+            rowSizes[0x24] = 4 + TableIndexSize(counts, 0x23);
+            rowSizes[0x25] = 12 + TableIndexSize(counts, 0x23);
+            rowSizes[0x26] = 4 + strIdx + blobIdx;
+            rowSizes[0x27] = 4 + 4 + strIdx * 2 + ciImplementation;
+            rowSizes[0x28] = 4 + 4 + strIdx + ciImplementation;
+
+            int cur = tp;
+            for (int t = 0; t < 0x28; t++)
+            {
+                if (counts[t] > 0) cur += (int)((long)counts[t] * rowSizes[t]);
+            }
+
+            int stringsEnd = Math.Min(asmBytes.Length, stringsOff + stringsSize);
+            for (uint i = 0; i < counts[0x28]; i++)
+            {
+                int rp = cur + (int)(i * rowSizes[0x28]);
+                uint offset = ReadU32(asmBytes, rp);
+                uint nameIdx = (strIdx == 4) ? ReadU32(asmBytes, rp + 8) : ReadU16(asmBytes, rp + 8);
+                string rName = (nameIdx == 0) ? "" : ReadUtf8Z(asmBytes, stringsOff + (int)nameIdx, stringsEnd);
+                uint impl = (ciImplementation == 4) ? ReadU32(asmBytes, rp + 8 + strIdx) : ReadU16(asmBytes, rp + 8 + strIdx);
+                if (impl == 0 && rName.EndsWith(resourceNameSuffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    int blobStart = resOff + (int)offset;
+                    if (blobStart >= 0 && blobStart + 4 <= asmBytes.Length)
+                    {
+                        uint len = ReadU32(asmBytes, blobStart);
+                        int contentStart = blobStart + 4;
+                        if (len > 0 && len <= (uint)(asmBytes.Length - contentStart))
+                        {
+                            var outBytes = new byte[len];
+                            Buffer.BlockCopy(asmBytes, contentStart, outBytes, 0, (int)len);
+                            return outBytes;
+                        }
+                    }
+                }
+            }
+            return null;
+        }
     }
 }
 '@
@@ -749,16 +1037,52 @@ $Warnings = New-Object System.Collections.Generic.List[string]
 # Known SHA-256 of official signed MicrosoftEdgeWebview2Setup.exe (ONLY permitted embedded PE inside Lite app assemblies)
 $AllowedWebView2SetupSha256 = "32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4"
 
-# Forbidden game-injection / driver-installation APIs (checked statically in Lite app assemblies' PE imports & P/Invoke ImplMap)
+# Forbidden game-injection / driver-installation APIs (checked statically across ALL Lite ZIP & Bundle PEs — both A/W suffixed and unsuffixed C# ImplMap default names)
 $ForbiddenLiteApis = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($api in @(
     "ReadProcessMemory", "WriteProcessMemory", "VirtualAllocEx",
     "CreateRemoteThread", "CreateRemoteThreadEx",
-    "SetWindowsHookExW", "SetWindowsHookExA",
-    "CreateServiceW", "CreateServiceA",
-    "DeviceIoControl", "NtLoadDriver",
+    "SetWindowsHookEx", "SetWindowsHookExW", "SetWindowsHookExA",
+    "CreateService", "CreateServiceW", "CreateServiceA",
+    "DeviceIoControl", "NtLoadDriver", "ZwLoadDriver",
     "NtReadVirtualMemory", "NtWriteVirtualMemory"
 )) { [void]$ForbiddenLiteApis.Add($api) }
+
+# Official Microsoft .NET 8 / WPF / WinForms strong-name PublicKeyTokens (verified statically from ECMA-335 Assembly table #Blob)
+$MicrosoftFrameworkPublicKeyTokens = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($pkt in @(
+    "7cec85d7bea7798e", # .NET CoreLib / BCL
+    "b77a5c561934e089", # .NET Framework / WinForms / WindowsBase
+    "b03f5f7f11d50a3a", # Microsoft / System.* / UIAutomation
+    "31bf3856ad364e35", # WPF / Presentation* / WindowsBase
+    "cc7b13ffcd2ddd51"  # .NET Standard / Extensions
+)) { [void]$MicrosoftFrameworkPublicKeyTokens.Add($pkt) }
+
+# Exact minimal per-assembly exemption ONLY for Microsoft strong-named runtime infrastructure DLLs (any renamed or non-Microsoft DLL is strictly audited with zero exemptions)
+$AllowedFrameworkApiMap = @{
+    "System.Private.CoreLib.dll"             = @("DeviceIoControl")
+    "System.Windows.Forms.Primitives.dll"    = @("SetWindowsHookExW")
+    "UIAutomationClientSideProviders.dll"    = @("ReadProcessMemory", "VirtualAllocEx", "WriteProcessMemory")
+    "WindowsBase.dll"                        = @("SetWindowsHookExW")
+}
+
+function Test-IsExemptMicrosoftFrameworkApi {
+    param(
+        [Parameter(Mandatory = $true)][string]$AssemblyLeafName,
+        [AllowNull()][AllowEmptyString()][string]$PublicKeyToken,
+        [Parameter(Mandatory = $true)][string]$ApiName
+    )
+    if ([string]::IsNullOrWhiteSpace($PublicKeyToken)) { return $false }
+    if (-not $MicrosoftFrameworkPublicKeyTokens.Contains($PublicKeyToken)) { return $false }
+    foreach ($k in $AllowedFrameworkApiMap.Keys) {
+        if ($k -ieq $AssemblyLeafName) {
+            foreach ($allowed in $AllowedFrameworkApiMap[$k]) {
+                if ($allowed -ieq $ApiName) { return $true }
+            }
+        }
+    }
+    return $false
+}
 
 function Get-JsonProp {
     param(
@@ -1027,6 +1351,7 @@ $ArtifactsReport = [ordered]@{
     authenticode           = @()
     workerPinVerified      = $null
     workerPinFoundInHost   = $null
+    setupPayloadVerified   = $null
     provenanceNote         = "build-provenance.json is publisher-generated metadata (auxiliary check, not an independent third-party trust root)."
 }
 
@@ -1104,6 +1429,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 
         # Fail-Closed Pro ZIP verification: build-provenance.json + HardwareWorker.exe + CoreForge.Host.exe binary pin cross-check
         $proZipPath = Join-Path $ResolvedArtifactsDir "Syrgrid-Portable-win-x64.zip"
+        $verifiedProWorkerSha = $null
         if (Test-Path -LiteralPath $proZipPath -PathType Leaf) {
             $proZip = [System.IO.Compression.ZipFile]::OpenRead($proZipPath)
             try {
@@ -1120,6 +1446,11 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                     $check1Failed = $true
                     $ArtifactsReport.workerPinVerified = $false
                     $Failures.Add("Pro ZIP is missing required worker/CoreForge.HardwareWorker.exe (fail-closed).")
+                } elseif ($null -eq $proHostEntry) {
+                    $check1Failed = $true
+                    $ArtifactsReport.workerPinVerified = $false
+                    $ArtifactsReport.workerPinFoundInHost = $false
+                    $Failures.Add("Pro ZIP is missing required CoreForge.Host.exe (fail-closed).")
                 } else {
                     $provStream = $proProvEntry.Open()
                     $provReader = New-Object System.IO.StreamReader($provStream, [System.Text.Encoding]::UTF8)
@@ -1136,26 +1467,68 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                         try { $actualWorkerSha = Get-StreamSha256Hex -Stream $workerStream } finally { $workerStream.Dispose() }
                         $pinOk = Test-ConstantTimeHexEquals -Left $pinnedWorkerSha -Right $actualWorkerSha
                         $ArtifactsReport.workerPinVerified = $pinOk
+                        if ($pinOk) { $verifiedProWorkerSha = $actualWorkerSha }
                         if (-not $pinOk) {
                             $check1Failed = $true
                             $Failures.Add("Pro ZIP HardwareWorker SHA-256 ($actualWorkerSha) does not match workerSha256PinnedInHost ($pinnedWorkerSha).")
                         }
 
                         # Cross-verify that the exact worker pin hex string is compiled into CoreForge.Host.exe bundle
-                        if ($null -ne $proHostEntry) {
-                            $hostStream = $proHostEntry.Open()
-                            $hostMs = New-Object System.IO.MemoryStream
-                            try { $hostStream.CopyTo($hostMs); $hostBytes = $hostMs.ToArray() } finally { $hostMs.Dispose(); $hostStream.Dispose() }
-                            $hostBundle = [SyrgridTrustAudit.StaticPeAuditor]::AuditSingleFileBundle($hostBytes, $actualWorkerSha)
-                            $ArtifactsReport.workerPinFoundInHost = $hostBundle.HostContainsWorkerPin
-                            if (-not $hostBundle.HostContainsWorkerPin) {
-                                $Warnings.Add("workerSha256PinnedInHost was matched against build-provenance.json, but literal hex was not matched in uncompressed CoreForge.Host.dll (expected if IL obfuscation transformed string literals).")
-                            }
+                        $hostStream = $proHostEntry.Open()
+                        $hostMs = New-Object System.IO.MemoryStream
+                        try { $hostStream.CopyTo($hostMs); $hostBytes = $hostMs.ToArray() } finally { $hostMs.Dispose(); $hostStream.Dispose() }
+                        $hostBundle = [SyrgridTrustAudit.StaticPeAuditor]::AuditSingleFileBundle($hostBytes, $actualWorkerSha)
+                        $ArtifactsReport.workerPinFoundInHost = $hostBundle.HostContainsWorkerPin
+                        if (-not $hostBundle.HostContainsWorkerPin) {
+                            $Warnings.Add("workerSha256PinnedInHost was matched against build-provenance.json, but literal hex was not matched in uncompressed CoreForge.Host.dll (expected if IL obfuscation transformed string literals).")
                         }
                     }
                 }
             } finally {
                 $proZip.Dispose()
+            }
+        }
+
+        # Pure in-memory audit of Syrgrid-Setup-win-x64.exe embedded payload.zip (fail-closed if present)
+        $setupExePath = Join-Path $ResolvedArtifactsDir "Syrgrid-Setup-win-x64.exe"
+        if (Test-Path -LiteralPath $setupExePath -PathType Leaf) {
+            $setupBytes = [System.IO.File]::ReadAllBytes($setupExePath)
+            $payloadZipBytes = [SyrgridTrustAudit.StaticPeAuditor]::ExtractEmbeddedResourceFromBundle($setupBytes, "", "payload.zip")
+            if ($null -eq $payloadZipBytes -or $payloadZipBytes.Length -lt 64) {
+                $check1Failed = $true
+                $ArtifactsReport.setupPayloadVerified = $false
+                $Failures.Add("Syrgrid-Setup-win-x64.exe is missing extractable embedded payload.zip resource (fail-closed).")
+            } else {
+                $pMs = New-Object System.IO.MemoryStream(,$payloadZipBytes)
+                $pZip = New-Object System.IO.Compression.ZipArchive($pMs, [System.IO.Compression.ZipArchiveMode]::Read, $false)
+                try {
+                    $pEntries = @($pZip.Entries)
+                    $pHasLicense = $null -ne ($pEntries | Where-Object { [System.IO.Path]::GetFileName($_.FullName) -ieq "LICENSE" } | Select-Object -First 1)
+                    $pHasNotices = $null -ne ($pEntries | Where-Object { [System.IO.Path]::GetFileName($_.FullName) -ieq "THIRD-PARTY-NOTICES.md" } | Select-Object -First 1)
+                    $pHost = $pEntries | Where-Object { [System.IO.Path]::GetFileName($_.FullName) -ieq "CoreForge.Host.exe" } | Select-Object -First 1
+                    $pWorker = $pEntries | Where-Object { $_.FullName.Replace('\', '/') -imatch '(^|/)worker/CoreForge\.HardwareWorker\.exe$' } | Select-Object -First 1
+
+                    $setupOk = $true
+                    if (-not $pHasLicense) { $setupOk = $false; $Failures.Add("Setup embedded payload.zip is missing LICENSE.") }
+                    if (-not $pHasNotices) { $setupOk = $false; $Failures.Add("Setup embedded payload.zip is missing THIRD-PARTY-NOTICES.md.") }
+                    if ($null -eq $pHost) { $setupOk = $false; $Failures.Add("Setup embedded payload.zip is missing CoreForge.Host.exe.") }
+                    if ($null -eq $pWorker) {
+                        $setupOk = $false; $Failures.Add("Setup embedded payload.zip is missing worker/CoreForge.HardwareWorker.exe.")
+                    } elseif (-not [string]::IsNullOrWhiteSpace($verifiedProWorkerSha)) {
+                        $pwStream = $pWorker.Open()
+                        try { $setupWorkerSha = Get-StreamSha256Hex -Stream $pwStream } finally { $pwStream.Dispose() }
+                        if (-not (Test-ConstantTimeHexEquals -Left $verifiedProWorkerSha -Right $setupWorkerSha)) {
+                            $setupOk = $false
+                            $Failures.Add("Setup payload.zip HardwareWorker SHA-256 ($setupWorkerSha) differs from Pro Portable ZIP ($verifiedProWorkerSha).")
+                        }
+                    }
+
+                    $ArtifactsReport.setupPayloadVerified = $setupOk
+                    if (-not $setupOk) { $check1Failed = $true }
+                } finally {
+                    $pZip.Dispose()
+                    $pMs.Dispose()
+                }
             }
         }
 
@@ -1169,16 +1542,17 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 # Check 2: Syrgrid Lite Content-Level Zero-Driver & Zero-Injection Audit (Pure In-Memory)
 # ==============================================================================
 $LiteAuditReport = [ordered]@{
-    status                     = "SKIPPED"
-    zipPath                    = $null
-    entryCount                 = 0
-    peFilesAudited             = 0
-    bundleEntriesAudited       = 0
-    embeddedResourcesAudited   = 0
-    appAssembliesPInvokeAudited = 0
-    zeroKernelDriverProvenance = $false
-    zeroDiskWritesOrClrLoad    = $true
-    violations                 = @()
+    status                      = "SKIPPED"
+    zipPath                     = $null
+    entryCount                  = 0
+    peFilesAudited              = 0
+    bundleEntriesAudited        = 0
+    embeddedResourcesAudited    = 0
+    allBundlePInvokeAudited     = 0
+    zeroKernelDriverProvenance  = $false
+    zeroDiskWritesOrClrLoad     = $true
+    staticAuditScopeNote        = "Audits EVERY PE, bundle entry, embedded resource, and P/Invoke ImplMap (only 4 Microsoft strong-named .NET/WPF runtime DLLs have minimal exact-API exemptions). Static PE analysis does not cover runtime dynamic loading (e.g., GetProcAddress/NativeLibrary.Load); pair with Sysinternals ProcMon/TCPView for dynamic verification."
+    violations                  = @()
 }
 
 if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
@@ -1240,7 +1614,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                         if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
                             $violations.Add("Embedded resource '$($r.Name)' inside '$fullName' contains a Windows kernel driver PE (Subsystem=$($r.PeSubsystem)).")
                         }
-                        if ($r.IsPe -and ($leafName -imatch '^(CoreForge\.|Syrgrid)') -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
+                        if ($r.IsPe -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
                             $violations.Add("Unexpected embedded PE executable '$($r.Name)' (SHA-256 $($r.Sha256)) inside '$fullName' (only official WebView2Setup.exe is permitted).")
                         }
                     }
@@ -1269,18 +1643,16 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                                     $violations.Add("Content-level bundle audit detected kernel-mode imports ($($bPe.NativeImportDlls -join ', ')) at '$($be.RelativePath)' inside '$fullName'.")
                                 }
 
-                                $isAppAsm = ($bLeaf -imatch '^(CoreForge\.|Syrgrid)')
-                                if ($isAppAsm) {
-                                    $appPInvokeCount++
-                                    foreach ($fn in $bPe.PInvokeFunctions) {
-                                        if ($ForbiddenLiteApis.Contains($fn)) {
-                                            $violations.Add("Forbidden P/Invoke '$fn' detected in Lite assembly '$($be.RelativePath)'.")
-                                        }
+                                # Audit P/Invoke & Native Imports on EVERY bundled PE regardless of assembly name (prevents rename bypass!)
+                                $appPInvokeCount++
+                                foreach ($fn in $bPe.PInvokeFunctions) {
+                                    if ($ForbiddenLiteApis.Contains($fn) -and (-not (Test-IsExemptMicrosoftFrameworkApi -AssemblyLeafName $bLeaf -PublicKeyToken $bPe.PublicKeyToken -ApiName $fn))) {
+                                        $violations.Add("Forbidden P/Invoke '$fn' detected in Lite bundle PE '$($be.RelativePath)' (PublicKeyToken='$($bPe.PublicKeyToken)').")
                                     }
-                                    foreach ($fn in $bPe.NativeImportFunctions) {
-                                        if ($ForbiddenLiteApis.Contains($fn)) {
-                                            $violations.Add("Forbidden native PE import '$fn' detected in Lite assembly '$($be.RelativePath)'.")
-                                        }
+                                }
+                                foreach ($fn in $bPe.NativeImportFunctions) {
+                                    if ($ForbiddenLiteApis.Contains($fn) -and (-not (Test-IsExemptMicrosoftFrameworkApi -AssemblyLeafName $bLeaf -PublicKeyToken $bPe.PublicKeyToken -ApiName $fn))) {
+                                        $violations.Add("Forbidden native PE import '$fn' detected in Lite bundle PE '$($be.RelativePath)' (PublicKeyToken='$($bPe.PublicKeyToken)').")
                                     }
                                 }
 
@@ -1292,8 +1664,8 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                                     if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
                                         $violations.Add("Content-level scan detected embedded kernel driver PE in resource '$($r.Name)' inside bundled '$($be.RelativePath)'.")
                                     }
-                                    if ($r.IsPe -and $isAppAsm -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
-                                        $violations.Add("Unexpected embedded PE executable in resource '$($r.Name)' (SHA-256 $($r.Sha256)) inside bundled Lite assembly '$($be.RelativePath)'.")
+                                    if ($r.IsPe -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
+                                        $violations.Add("Unexpected embedded PE executable in resource '$($r.Name)' (SHA-256 $($r.Sha256)) inside bundled '$($be.RelativePath)' (only official WebView2Setup.exe is permitted).")
                                     }
                                 }
                             }
@@ -1307,7 +1679,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             $LiteAuditReport.peFilesAudited = $peAuditedCount
             $LiteAuditReport.bundleEntriesAudited = $bundleEntryCount
             $LiteAuditReport.embeddedResourcesAudited = $embResCount
-            $LiteAuditReport.appAssembliesPInvokeAudited = $appPInvokeCount
+            $LiteAuditReport.allBundlePInvokeAudited = $appPInvokeCount
 
             if (-not $foundLiteExe) {
                 $violations.Add("Expected SyrgridLite.exe was not found inside SyrgridLite-Portable-win-x64.zip.")
@@ -1596,11 +1968,15 @@ if ($JsonOutput) {
         $hostBinNote = if ($ArtifactsReport.workerPinFoundInHost) { " + matched inside CoreForge.Host.dll" } else { " (build-provenance.json metadata only)" }
         Write-Host ("      [{0}] Pro HardwareWorker SHA-256 matches build-provenance.json{1}" -f $pinTag, $hostBinNote)
     }
+    if ($null -ne $ArtifactsReport.setupPayloadVerified) {
+        $setupTag = if ($ArtifactsReport.setupPayloadVerified) { "PASS" } else { "FAIL" }
+        Write-Host ("      [{0}] Syrgrid-Setup-win-x64.exe embedded payload.zip verified in memory (LICENSE/NOTICES/Host/Worker parity)" -f $setupTag)
+    }
 
     Write-Host ""
     Write-Host ("[2/4] Syrgrid Lite Content-Level PE/Bundle Audit : [{0}]" -f $LiteAuditReport.status)
     if ($LiteAuditReport.status -eq "PASSED") {
-        Write-Host ("      [PASS] Inspected {0} ZIP entries, {1} bundle entries, {2} PEs, {3} embedded resources, {4} app assemblies' P/Invokes in memory: 0 kernel drivers (Subsystem=NATIVE / ntoskrnl), 0 PawnIO/unexpected embedded PEs, 0 injection/driver-install APIs" -f $LiteAuditReport.entryCount, $LiteAuditReport.bundleEntriesAudited, $LiteAuditReport.peFilesAudited, $LiteAuditReport.embeddedResourcesAudited, $LiteAuditReport.appAssembliesPInvokeAudited)
+        Write-Host ("      [PASS] Inspected {0} ZIP entries, {1} bundle entries, {2} PEs, {3} embedded resources, {4} bundled PEs' P/Invokes in memory (zero rename bypass): 0 kernel drivers (Subsystem=NATIVE / ntoskrnl), 0 PawnIO/unexpected embedded PEs, 0 injection/driver-install APIs" -f $LiteAuditReport.entryCount, $LiteAuditReport.bundleEntriesAudited, $LiteAuditReport.peFilesAudited, $LiteAuditReport.embeddedResourcesAudited, $LiteAuditReport.allBundlePInvokeAudited)
     }
 
     Write-Host ""

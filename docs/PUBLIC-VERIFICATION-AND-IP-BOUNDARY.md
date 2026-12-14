@@ -1,6 +1,6 @@
 <p><kbd><a href="../README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./PUBLIC-VERIFICATION-AND-IP-BOUNDARY.en.md">English</a></p>
 
-# Syrgrid (v1.8.3) 公开可核验信任证据、代码签名运维手册与商业知识产权（IP）边界规范
+# Syrgrid (v1.8.4) 公开可核验信任证据、代码签名运维手册与商业知识产权（IP）边界规范
 
 Syrgrid 是面向桌面与移动端玩家的**闭源商业级硬件调优与游戏调度软件**（并规划构建未来的玩家预设与基准验证社区）。对于需要管理员权限或底层硬件交互的闭源系统工具，“要求用户盲目信任”与“被迫开源核心商业算法”均为不可接受的极端。
 
