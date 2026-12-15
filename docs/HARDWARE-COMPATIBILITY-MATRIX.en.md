@@ -1,8 +1,8 @@
 <p><kbd><a href="../README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./HARDWARE-COMPATIBILITY-MATRIX.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid (v1.8.7) Multi-Platform Hardware &amp; Anticheat Compatibility Matrix
+# Syrgrid (v1.8.8) Multi-Platform Hardware &amp; Anticheat Compatibility Matrix
 
-This specification defines the **verified capabilities, graceful read-only fallback boundaries, and recommended configurations** of Syrgrid `v1.8.7`—covering both the zero-kernel-driver **Syrgrid Lite** edition and the full hardware workbench **Syrgrid Pro** (both with built-in Simplified Chinese / English live UI switching)—across modern AMD and Intel CPU topologies, GPU architectures, desktop and mobile memory subsystems, and kernel-level anticheat environments.
+This specification defines the **verified capabilities, graceful read-only fallback boundaries, and recommended configurations** of Syrgrid `v1.8.8`—covering both the zero-kernel-driver **Syrgrid Lite** edition and the full hardware workbench **Syrgrid Pro** (both with built-in Simplified Chinese / English live UI switching)—across modern AMD and Intel CPU topologies, GPU architectures, desktop and mobile memory subsystems, and kernel-level anticheat environments.
 
 Related documents:
 - Project Overview Home: [../README.en.md](../README.en.md) (简体中文: [../README.md](../README.md))

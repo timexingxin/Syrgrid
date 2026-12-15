@@ -71,6 +71,7 @@ namespace SyrgridTrustAudit
         public string Sha256;
         public string[] NativeImportDlls;
         public bool HasKernelDriverImports;
+        public string ParseError;
     }
 
     public sealed class PeInspectionResult
@@ -627,6 +628,7 @@ namespace SyrgridTrustAudit
                                     info.PeSubsystem = subPe.Subsystem;
                                     info.NativeImportDlls = subPe.NativeImportDlls;
                                     info.HasKernelDriverImports = subPe.HasKernelDriverImports;
+                                    info.ParseError = subPe.ParseError;
                                 }
                             }
                         }
@@ -1352,6 +1354,7 @@ $ArtifactsReport = [ordered]@{
     workerPinVerified      = $null
     workerPinFoundInHost   = $null
     setupPayloadVerified   = $null
+    signedManifestVerified = $null
     provenanceNote         = "build-provenance.json is publisher-generated metadata (auxiliary check, not an independent third-party trust root)."
 }
 
@@ -1532,6 +1535,101 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             }
         }
 
+        # Pure in-memory ES256 release-manifest.syrgm1 verification (fail-closed if present)
+        $manifestPath = Join-Path $ResolvedArtifactsDir "release-manifest.syrgm1"
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+            $manifestVerified = $false
+            try {
+                $embeddedManifestKeys = @{
+                    "syrgrid-release-2026-v1" = @"
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeg+1MBiVf92HmXs5lozATHk9EJOd
+Zu+Np037emY4ppiEtMrqMhO8fzjP5qjE8FMSCvpttXNnOARxgbrcG4R7qA==
+-----END PUBLIC KEY-----
+"@
+                }
+                $manifestToken = (Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8).Trim()
+                $mParts = $manifestToken.Split('.')
+                if ($mParts.Length -ne 3 -or ($mParts[0] -cne "SYRGM1")) {
+                    throw "Malformed SYRGM1 envelope."
+                }
+                $padB64Url = {
+                    param([string]$s)
+                    $b = $s.Replace('-', '+').Replace('_', '/')
+                    while (($b.Length % 4) -ne 0) { $b += '=' }
+                    return [Convert]::FromBase64String($b)
+                }
+                $payloadBytes = & $padB64Url $mParts[1]
+                $sigBytes = & $padB64Url $mParts[2]
+                if ($sigBytes.Length -ne 64) {
+                    throw "Expected 64-byte P1363 ES256 signature, got $($sigBytes.Length)."
+                }
+                $payloadJson = [System.Text.Encoding]::UTF8.GetString($payloadBytes)
+                $payloadObj = $payloadJson | ConvertFrom-Json
+                if ([int]$payloadObj.schemaVersion -ne 1) {
+                    throw "Unsupported schemaVersion: $($payloadObj.schemaVersion)"
+                }
+                $mKeyId = [string]$payloadObj.keyId
+                if (-not $embeddedManifestKeys.ContainsKey($mKeyId)) {
+                    throw "Unknown keyId '$mKeyId'."
+                }
+                $pemLines = $embeddedManifestKeys[$mKeyId] -split "`r?`n" | Where-Object {
+                    $t = $_.Trim()
+                    (-not [string]::IsNullOrWhiteSpace($t)) -and (-not $t.StartsWith("-----"))
+                }
+                $spki = [Convert]::FromBase64String(($pemLines -join ""))
+                if ($spki.Length -ne 91 -or $spki[26] -ne 0x04) {
+                    throw "Unexpected P-256 SPKI key encoding."
+                }
+                $cngBlob = New-Object byte[] 72
+                $cngBlob[0] = 0x45; $cngBlob[1] = 0x43; $cngBlob[2] = 0x53; $cngBlob[3] = 0x31
+                $cngBlob[4] = 0x20; $cngBlob[5] = 0x00; $cngBlob[6] = 0x00; $cngBlob[7] = 0x00
+                [Array]::Copy($spki, 27, $cngBlob, 8, 64)
+
+                $cngKey = [System.Security.Cryptography.CngKey]::Import($cngBlob, [System.Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
+                $sigValid = $false
+                try {
+                    $ecdsa = New-Object System.Security.Cryptography.ECDsaCng($cngKey)
+                    try {
+                        $ecdsa.HashAlgorithm = [System.Security.Cryptography.CngAlgorithm]::Sha256
+                        $signingInput = [System.Text.Encoding]::ASCII.GetBytes("$($mParts[0]).$($mParts[1])")
+                        $sigValid = $ecdsa.VerifyData($signingInput, $sigBytes)
+                    } finally {
+                        $ecdsa.Dispose()
+                    }
+                } finally {
+                    $cngKey.Dispose()
+                }
+                if (-not $sigValid) {
+                    throw "ES256 signature verification failed."
+                }
+
+                $assetProps = @($payloadObj.assets.PSObject.Properties)
+                if ($assetProps.Count -eq 0) {
+                    throw "Manifest binds zero assets."
+                }
+                foreach ($ap in $assetProps) {
+                    $aName = [string]$ap.Name
+                    $aSha = ([string]$ap.Value).ToLowerInvariant()
+                    $safePath = Test-SafeRelativeArtifactPath -BaseDir $ResolvedArtifactsDir -RelativeName $aName
+                    if ($null -eq $safePath -or -not (Test-Path -LiteralPath $safePath -PathType Leaf)) {
+                        throw "Manifest asset missing or unsafe path: '$aName'."
+                    }
+                    $diskSha = Get-FileSha256Lower -LiteralPath $safePath
+                    if (-not (Test-ConstantTimeHexEquals -Left $aSha -Right $diskSha)) {
+                        throw "Manifest SHA-256 mismatch for '$aName': manifest=$aSha disk=$diskSha."
+                    }
+                }
+                $manifestVerified = $true
+            }
+            catch {
+                $manifestVerified = $false
+                $check1Failed = $true
+                $Failures.Add("Signed release manifest verification failed (release-manifest.syrgm1): $($_.Exception.Message)")
+            }
+            $ArtifactsReport.signedManifestVerified = $manifestVerified
+        }
+
         $ArtifactsReport.files = $fileChecks.ToArray()
         $ArtifactsReport.authenticode = $authChecks.ToArray()
         $ArtifactsReport.status = if ($check1Failed) { "FAILED" } else { "PASSED" }
@@ -1600,6 +1698,10 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                 $pe = [SyrgridTrustAudit.StaticPeAuditor]::InspectPe($entryBytes, $true)
                 if ($pe.IsPe) {
                     $peAuditedCount++
+                    # Fail-closed: a PE that the static auditor could not fully parse means resource/P-Invoke checks were skipped
+                    if (-not [string]::IsNullOrEmpty($pe.ParseError)) {
+                        $violations.Add("PE parse error (fail-closed) in '$fullName': $($pe.ParseError)")
+                    }
                     if ($pe.Subsystem -eq 1) {
                         $violations.Add("Content-level PE audit detected Windows kernel driver (Subsystem=NATIVE) disguised as '$fullName'.")
                     }
@@ -1608,6 +1710,9 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                     }
                     foreach ($r in $pe.EmbeddedResources) {
                         $embResCount++
+                        if ($r.IsPe -and -not [string]::IsNullOrEmpty($r.ParseError)) {
+                            $violations.Add("Embedded PE resource parse error (fail-closed) '$($r.Name)' inside '$fullName': $($r.ParseError)")
+                        }
                         if ($r.Name -ilike '*PawnIO*' -or $r.Name -ilike '*.sys' -or $r.Name -ilike '*WinRing0*' -or $r.Name -ilike '*RTCore64*' -or $r.Name -ilike '*HardwareWorker*') {
                             $violations.Add("Forbidden embedded resource name '$($r.Name)' inside '$fullName'.")
                         }
@@ -1636,6 +1741,9 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                             $bPe = $be.Pe
                             if ($null -ne $bPe -and $bPe.IsPe) {
                                 $peAuditedCount++
+                                if (-not [string]::IsNullOrEmpty($bPe.ParseError)) {
+                                    $violations.Add("Bundled PE parse error (fail-closed) at '$($be.RelativePath)' inside '$fullName': $($bPe.ParseError)")
+                                }
                                 if ($bPe.Subsystem -eq 1) {
                                     $violations.Add("Content-level bundle audit detected Windows kernel driver (Subsystem=NATIVE) at '$($be.RelativePath)' inside '$fullName'.")
                                 }
@@ -1658,6 +1766,9 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 
                                 foreach ($r in $bPe.EmbeddedResources) {
                                     $embResCount++
+                                    if ($r.IsPe -and -not [string]::IsNullOrEmpty($r.ParseError)) {
+                                        $violations.Add("Embedded PE resource parse error (fail-closed) '$($r.Name)' inside bundled '$($be.RelativePath)': $($r.ParseError)")
+                                    }
                                     if ($r.Name -ilike '*PawnIO*' -or $r.Name -ilike '*.sys' -or $r.Name -ilike '*WinRing0*' -or $r.Name -ilike '*RTCore64*' -or $r.Name -ilike '*HardwareWorker*' -or $r.Name -ilike '*IntelMSR*' -or $r.Name -ilike '*RyzenSMU*') {
                                         $violations.Add("Forbidden embedded resource name '$($r.Name)' inside bundled '$($be.RelativePath)'.")
                                     }
@@ -1971,6 +2082,10 @@ if ($JsonOutput) {
     if ($null -ne $ArtifactsReport.setupPayloadVerified) {
         $setupTag = if ($ArtifactsReport.setupPayloadVerified) { "PASS" } else { "FAIL" }
         Write-Host ("      [{0}] Syrgrid-Setup-win-x64.exe embedded payload.zip verified in memory (LICENSE/NOTICES/Host/Worker parity)" -f $setupTag)
+    }
+    if ($null -ne $ArtifactsReport.signedManifestVerified) {
+        $manTag = if ($ArtifactsReport.signedManifestVerified) { "PASS" } else { "FAIL" }
+        Write-Host ("      [{0}] release-manifest.syrgm1 ES256 signature and on-disk asset SHA-256 bindings verified" -f $manTag)
     }
 
     Write-Host ""

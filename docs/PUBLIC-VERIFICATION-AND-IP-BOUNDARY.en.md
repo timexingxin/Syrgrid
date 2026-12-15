@@ -1,6 +1,6 @@
 <p><kbd><a href="../README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./PUBLIC-VERIFICATION-AND-IP-BOUNDARY.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid (v1.8.7) Public Verifiable Trust Evidence, Code-Signing Runbook &amp; Commercial IP Boundary Specification
+# Syrgrid (v1.8.8) Public Verifiable Trust Evidence, Code-Signing Runbook &amp; Commercial IP Boundary Specification
 
 Syrgrid is a **closed-source commercial hardware tuning and user-mode game scheduling workbench** for desktop and mobile Windows PCs (with an integrated preset-verification and benchmark proof ecosystem). For a closed-source system utility that interacts with OS scheduling or low-level hardware, both extremes—"demanding blind user trust" and "open-sourcing proprietary commercial algorithms"—are unacceptable.
 

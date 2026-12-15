@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "product": "Syrgrid Lite",
-  "version": "1.8.7",
+  "version": "1.8.8",
   "license": "MIT (manifest specification only; see LICENSE Section A)",
   "generatedFrom": "CoreForge.Core.SystemTune.TuneCatalog + CoreForge.Core.Licensing.LiteRpcAllowlist",
   "summary": {
-    "totalCatalogItems": 385,
-    "liteAllowedCount": 101,
-    "liteOneClickPresetCount": 101,
-    "permanentlyForbiddenOrHighRiskBlockedInLiteCount": 7
+    "totalCatalogItems": 394,
+    "liteAllowedCount": 110,
+    "liteOneClickPresetCount": 110,
+    "permanentlyForbiddenOrHighRiskBlockedInLiteCount": 46
   },
   "liteAllowedTweaks": [
     {
@@ -37,6 +37,22 @@
       "provider": "Registry",
       "targetDisplay": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Feeds\\ShellFeedsTaskbarEnabled",
       "recommendedValue": "0",
+      "windowsDefault": "(Delete/Absent)",
+      "guards": [],
+      "laptopExcludedFromPreset": false,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
+      "id": "visual.taskbar-feeds-view-off",
+      "category": "DesktopVisuals",
+      "risk": "Safe",
+      "title": "隐藏任务栏资讯视图模式（ShellFeedsTaskbarViewMode = 2）",
+      "effect": "将任务栏资讯和兴趣视图模式设为彻底关闭（2），与 ShellFeedsTaskbarEnabled 联动防后台渲染唤醒。",
+      "inLiteOneClickPreset": true,
+      "provider": "Registry",
+      "targetDisplay": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Feeds\\ShellFeedsTaskbarViewMode",
+      "recommendedValue": "2",
       "windowsDefault": "(Delete/Absent)",
       "guards": [],
       "laptopExcludedFromPreset": false,
@@ -630,6 +646,42 @@
       "snapshotReversible": true
     },
     {
+      "id": "power.nvme-primary-idle-off",
+      "category": "GraphicsMmcssPower",
+      "risk": "Safe",
+      "title": "关闭主盘 NVMe 空闲深度休眠（Primary NVMe Idle = 0ms）",
+      "effect": "将电源方案中的 Primary NVMe Idle Timeout 置 0（即使在卓越性能下系统默认仍为 200ms），避免游戏流式加载贴图/地图时触发固态硬盘 APST 唤醒卡顿。",
+      "inLiteOneClickPreset": true,
+      "provider": "PowerCfg",
+      "targetDisplay": "powercfg 0012ee47-9041-4b5d-9b77-535fba8b1442 d639518a-e56d-4345-8af2-b9f32fb26109",
+      "recommendedValue": "0",
+      "windowsDefault": "200",
+      "guards": [
+        "ExcludeFromPresetOnLaptop"
+      ],
+      "laptopExcludedFromPreset": true,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
+      "id": "power.nvme-secondary-idle-off",
+      "category": "GraphicsMmcssPower",
+      "risk": "Safe",
+      "title": "关闭副盘 NVMe 空闲深度休眠（Secondary NVMe Idle = 0ms）",
+      "effect": "将电源方案中的 Secondary NVMe Idle Timeout 置 0（系统默认 2000ms），保障安装在非系统盘的游戏资产加载零唤醒滞后。",
+      "inLiteOneClickPreset": true,
+      "provider": "PowerCfg",
+      "targetDisplay": "powercfg 0012ee47-9041-4b5d-9b77-535fba8b1442 d3d55efd-c1ff-424e-9dc3-441be7833010",
+      "recommendedValue": "0",
+      "windowsDefault": "2000",
+      "guards": [
+        "ExcludeFromPresetOnLaptop"
+      ],
+      "laptopExcludedFromPreset": true,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
       "id": "power.pcie-aspm-off",
       "category": "GraphicsMmcssPower",
       "risk": "Safe",
@@ -669,6 +721,26 @@
       "snapshotReversible": true
     },
     {
+      "id": "power.throttling-off",
+      "category": "GraphicsMmcssPower",
+      "risk": "Moderate",
+      "title": "全局关闭 Windows 电源节流（PowerThrottlingOff = 1）",
+      "effect": "禁用系统级 EcoQoS 后台/前台进程电源节流降频策略，避免游戏辅助进程或窗口化切换时被压频（仅台式机，Intel 异构大小核请结合实测，重启生效）。",
+      "inLiteOneClickPreset": true,
+      "provider": "Registry",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling\\PowerThrottlingOff",
+      "recommendedValue": "1",
+      "windowsDefault": "(Delete/Absent)",
+      "guards": [
+        "ExcludeFromPresetOnLaptop",
+        "WarnOnIntelHybrid",
+        "RequiresReboot"
+      ],
+      "laptopExcludedFromPreset": true,
+      "requiresReboot": true,
+      "snapshotReversible": true
+    },
+    {
       "id": "power.unlock-processor-attributes",
       "category": "GraphicsMmcssPower",
       "risk": "Safe",
@@ -688,8 +760,8 @@
       "id": "input.filter-keys-off",
       "category": "KeyboardLatency",
       "risk": "Safe",
-      "title": "禁用筛选键与按键滤波钩子（Keyboard Response Flags = 0）",
-      "effect": "关闭长按右 Shift 8 秒弹出筛选键对话框与无障碍按键消抖过滤（0 = 原版全位清零 / 122,123 = 兼容关闭快捷触发）。",
+      "title": "筛选键与连发通道策略（Keyboard Response Flags）",
+      "effect": "关闭长按右 Shift 8 秒弹出筛选键对话框与消抖过滤（0/122 = 关闭筛选键，适合日常+游戏稳妥档；27 = 启用静默 FilterKeys 极速连发直通，无托盘图标/无弹窗/无按键音；59 = 兼容带托盘图标模式）。",
       "inLiteOneClickPreset": true,
       "provider": "Registry",
       "targetDisplay": "HKCU\\Control Panel\\Accessibility\\Keyboard Response\\Flags",
@@ -704,8 +776,8 @@
       "id": "input.kbd-autorepeat-delay",
       "category": "KeyboardLatency",
       "risk": "Safe",
-      "title": "无障碍自动重复延迟归零（AutoRepeatDelay = 0）",
-      "effect": "清零 Keyboard Response 子系统重复启动等待（纯 SPIF_SENDCHANGE 即时广播不覆盖注册表）。",
+      "title": "FilterKeys 连发启动延迟（AutoRepeatDelay）",
+      "effect": "Keyboard Response 重复启动等待（毫秒）：竞技稳妥档保持 0（休眠）；极速/极限连发档（Flags=27）设为 150ms，突破系统标准 250ms 下限且兼顾正常打字。",
       "inLiteOneClickPreset": true,
       "provider": "Registry",
       "targetDisplay": "HKCU\\Control Panel\\Accessibility\\Keyboard Response\\AutoRepeatDelay",
@@ -720,13 +792,45 @@
       "id": "input.kbd-autorepeat-rate",
       "category": "KeyboardLatency",
       "risk": "Safe",
-      "title": "无障碍自动重复间隔极值（AutoRepeatRate = 1）",
-      "effect": "将 Keyboard Response 自动重复周期压至 1ms。",
+      "title": "FilterKeys 连续重复间隔（AutoRepeatRate）",
+      "effect": "Keyboard Response 自动重复周期（毫秒）：竞技稳妥档保持 1（休眠）；极速连发档（Flags=27）设为 20ms（50Hz），永劫极限连发档（等效 keyrate 150 10）设为 10ms（100Hz）。",
       "inLiteOneClickPreset": true,
       "provider": "Registry",
       "targetDisplay": "HKCU\\Control Panel\\Accessibility\\Keyboard Response\\AutoRepeatRate",
       "recommendedValue": "1",
       "windowsDefault": "500",
+      "guards": [],
+      "laptopExcludedFromPreset": false,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
+      "id": "input.kbd-bounce-time",
+      "category": "KeyboardLatency",
+      "risk": "Safe",
+      "title": "软件按键消抖时间归零（BounceTime = 0）",
+      "effect": "关闭系统级软件按键消抖延迟，释放磁轴急停与快速连按二次触发响应。",
+      "inLiteOneClickPreset": true,
+      "provider": "Registry",
+      "targetDisplay": "HKCU\\Control Panel\\Accessibility\\Keyboard Response\\BounceTime",
+      "recommendedValue": "0",
+      "windowsDefault": "0",
+      "guards": [],
+      "laptopExcludedFromPreset": false,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
+      "id": "input.kbd-delay-before-accept",
+      "category": "KeyboardLatency",
+      "risk": "Safe",
+      "title": "按键接受前置等待归零（DelayBeforeAcceptance = 0）",
+      "effect": "关闭筛选键消抖等待，避免系统层额外延迟按键事件分发。",
+      "inLiteOneClickPreset": true,
+      "provider": "Registry",
+      "targetDisplay": "HKCU\\Control Panel\\Accessibility\\Keyboard Response\\DelayBeforeAcceptance",
+      "recommendedValue": "0",
+      "windowsDefault": "1000",
       "guards": [],
       "laptopExcludedFromPreset": false,
       "requiresReboot": false,
@@ -826,6 +930,24 @@
       "targetDisplay": "powercfg 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226",
       "recommendedValue": "0",
       "windowsDefault": "1",
+      "guards": [
+        "ExcludeFromPresetOnLaptop"
+      ],
+      "laptopExcludedFromPreset": true,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
+      "id": "power.usb3-link-power-off",
+      "category": "KeyboardLatency",
+      "risk": "Safe",
+      "title": "关闭 USB 3.0 链路电源管理（U1/U2 零休眠）",
+      "effect": "关闭电源方案中的 USB 3 Link Power Management（默认即使在卓越性能下仍为中度省电 2），减少 1K~8KHz 电竞键鼠与接收器的 USB 3.x 链路唤醒抖动。",
+      "inLiteOneClickPreset": true,
+      "provider": "PowerCfg",
+      "targetDisplay": "powercfg 2a737441-1930-4402-8d77-b2bebba308a3 d4e98f31-5ffe-4ce1-be31-1b38b384c009",
+      "recommendedValue": "0",
+      "windowsDefault": "2",
       "guards": [
         "ExcludeFromPresetOnLaptop"
       ],
@@ -1414,6 +1536,22 @@
       "snapshotReversible": true
     },
     {
+      "id": "net.qos-non-best-effort-limit",
+      "category": "NetworkAndServices",
+      "risk": "Safe",
+      "title": "解除 QoS 预留带宽上限（NonBestEffortLimit = 0）",
+      "effect": "将 Windows QoS 数据包计划程序的默认 20% 保留带宽限制清零（仅在存在 QoS 标记流量抢占满载链路时生效，安全可逆）。",
+      "inLiteOneClickPreset": true,
+      "provider": "Registry",
+      "targetDisplay": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Psched\\NonBestEffortLimit",
+      "recommendedValue": "0",
+      "windowsDefault": "(Delete/Absent)",
+      "guards": [],
+      "laptopExcludedFromPreset": false,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
       "id": "net.service-provider-class",
       "category": "NetworkAndServices",
       "risk": "Safe",
@@ -1611,6 +1749,26 @@
       "snapshotReversible": true
     },
     {
+      "id": "power.core-parking-min-cores",
+      "category": "TimerAndScheduler",
+      "risk": "Safe",
+      "title": "取消 CPU 核心停放（CPMINCORES = 100%，原生等效 ParkControl）",
+      "effect": "将处理器最小非停放核心比例设为 100%，消除单 CCD 台式机对局瞬间核心从停放态唤醒带来的微卡顿（双 CCD X3D 平台自动硬护栏阻断以保留 3D V-Cache 停放调度；笔记本自动排除）。",
+      "inLiteOneClickPreset": true,
+      "provider": "PowerCfg",
+      "targetDisplay": "powercfg 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583",
+      "recommendedValue": "100",
+      "windowsDefault": "10",
+      "guards": [
+        "BlockOnDualCcdX3D",
+        "ExcludeFromPresetOnLaptop",
+        "WarnOnIntelHybrid"
+      ],
+      "laptopExcludedFromPreset": true,
+      "requiresReboot": false,
+      "snapshotReversible": true
+    },
+    {
       "id": "power.idle-disable",
       "category": "TimerAndScheduler",
       "risk": "Safe",
@@ -1664,21 +1822,300 @@
   ],
   "forbiddenOrHighRiskItems": [
     {
-      "id": "pnp.legacy-dma",
-      "category": "InputAndMsi",
+      "id": "dwm.disabledevicebitmaps",
+      "category": "GraphicsMmcssPower",
       "risk": "HighRisk",
-      "title": "禁用 Legacy ISA DMA 控制器占位设备（PNP0200）",
-      "reason": "PCIe 总线设备均使用自身 Bus Master DMA，禁用传统 8237 DMA 占位设备。",
-      "targetDisplay": "PnP [System|PNP0200|Direct memory access controller|直接内存访问控制器] dma",
+      "title": "DWM 低延迟合成 · DisableDeviceBitmaps",
+      "reason": "禁用旧式 GDI 设备位图合成缓存（DisableDeviceBitmaps = 1，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\DisableDeviceBitmaps",
       "allowedInLite": false
     },
     {
-      "id": "pnp.legacy-pic",
-      "category": "InputAndMsi",
+      "id": "dwm.disablelockingmemory",
+      "category": "GraphicsMmcssPower",
       "risk": "HighRisk",
-      "title": "禁用 Legacy 8259 可编程中断控制器（PIC）",
-      "reason": "现代多核系统由 APIC/MSI 接管中断；仅处理 System 类 Legacy PIC 设备，支持一键回滚重新启用。",
-      "targetDisplay": "PnP [System|PNP0000|Programmable Interrupt Controller|可编程中断控制器] pic",
+      "title": "DWM 低延迟合成 · DisableLockingMemory",
+      "reason": "关闭 DWM 冗余内存锁竞争（DisableLockingMemory = 1，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\DisableLockingMemory",
+      "allowedInLite": false
+    },
+    {
+      "id": "dwm.disallownondrawlistrendering",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "DWM 低延迟合成 · DisallowNonDrawListRendering",
+      "reason": "禁止非 DrawList 低效回退渲染路径（DisallowNonDrawListRendering = 1，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\DisallowNonDrawListRendering",
+      "allowedInLite": false
+    },
+    {
+      "id": "dwm.enablefrontbufferrenderchecks",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "DWM 低延迟合成 · EnableFrontBufferRenderChecks",
+      "reason": "跳过前缓冲冗余渲染检查（EnableFrontBufferRenderChecks = 0，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\EnableFrontBufferRenderChecks",
+      "allowedInLite": false
+    },
+    {
+      "id": "dwm.maxqueuedpresentbuffers",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "DWM 低延迟合成 · MaxQueuedPresentBuffers",
+      "reason": "将桌面合成最大排队呈现缓冲压至 1 帧（MaxQueuedPresentBuffers = 1，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\MaxQueuedPresentBuffers",
+      "allowedInLite": false
+    },
+    {
+      "id": "dwm.renderthreadwatchdogtimeoutmilliseconds",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "DWM 低延迟合成 · RenderThreadWatchdogTimeoutMilliseconds",
+      "reason": "关闭 DWM 渲染线程看门狗超时检测开销（RenderThreadWatchdogTimeoutMilliseconds = 0，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\RenderThreadWatchdogTimeoutMilliseconds",
+      "allowedInLite": false
+    },
+    {
+      "id": "dwm.sdrboostpercentoverride",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "DWM 低延迟合成 · SDRBoostPercentOverride",
+      "reason": "固定 SDR 合成亮度覆盖基准（SDRBoostPercentOverride = 1，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\SDRBoostPercentOverride",
+      "allowedInLite": false
+    },
+    {
+      "id": "dwm.usehwdrawlistentriesonwarp",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "DWM 低延迟合成 · UseHWDrawListEntriesOnWARP",
+      "reason": "强制硬件加速 DrawList 条目（UseHWDrawListEntriesOnWARP = 1，重启生效；高危进阶项，已移出自动一键预设）。",
+      "targetDisplay": "HKLM\\SOFTWARE\\Microsoft\\Windows\\DWM\\UseHWDrawListEntriesOnWARP",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultD3TransitionLatencyActivelyUsed",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultD3TransitionLatencyActivelyUsed",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultD3TransitionLatencyActivelyUsed",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultD3TransitionLatencyIdleLongTime",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultD3TransitionLatencyIdleLongTime",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultD3TransitionLatencyIdleLongTime",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultD3TransitionLatencyIdleMonitorOff",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultD3TransitionLatencyIdleMonitorOff",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultD3TransitionLatencyIdleMonitorOff",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultD3TransitionLatencyIdleNoContext",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultD3TransitionLatencyIdleNoContext",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultD3TransitionLatencyIdleNoContext",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultD3TransitionLatencyIdleShortTime",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultD3TransitionLatencyIdleShortTime",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultD3TransitionLatencyIdleShortTime",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultD3TransitionLatencyIdleVeryLongTime",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultD3TransitionLatencyIdleVeryLongTime",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultD3TransitionLatencyIdleVeryLongTime",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceIdle0",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceIdle0",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceIdle0",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceIdle0MonitorOff",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceIdle0MonitorOff",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceIdle0MonitorOff",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceIdle1",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceIdle1",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceIdle1",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceIdle1MonitorOff",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceIdle1MonitorOff",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceIdle1MonitorOff",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceMemory",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceMemory",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceMemory",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceNoContext",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceNoContext",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceNoContext",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceNoContextMonitorOff",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceNoContextMonitorOff",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceNoContextMonitorOff",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceOther",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceOther",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceOther",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultLatencyToleranceTimerPeriod",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultLatencyToleranceTimerPeriod",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultLatencyToleranceTimerPeriod",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultMemoryRefreshLatencyToleranceActivelyUsed",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultMemoryRefreshLatencyToleranceActivelyUsed",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultMemoryRefreshLatencyToleranceActivelyUsed",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultMemoryRefreshLatencyToleranceMonitorOff",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultMemoryRefreshLatencyToleranceMonitorOff",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultMemoryRefreshLatencyToleranceMonitorOff",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.DefaultMemoryRefreshLatencyToleranceNoContext",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · DefaultMemoryRefreshLatencyToleranceNoContext",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\DefaultMemoryRefreshLatencyToleranceNoContext",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.Latency",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · Latency",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\Latency",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.MaxIAverageGraphicsLatencyInOneBucket",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · MaxIAverageGraphicsLatencyInOneBucket",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\MaxIAverageGraphicsLatencyInOneBucket",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.MiracastPerfTrackGraphicsLatency",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · MiracastPerfTrackGraphicsLatency",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\MiracastPerfTrackGraphicsLatency",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.MonitorLatencyTolerance",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · MonitorLatencyTolerance",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\MonitorLatencyTolerance",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.MonitorRefreshLatencyTolerance",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · MonitorRefreshLatencyTolerance",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\MonitorRefreshLatencyTolerance",
+      "allowedInLite": false
+    },
+    {
+      "id": "graphics.power-latency.TransitionLatency",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "显卡电源延迟容忍度 · TransitionLatency",
+      "reason": "将 GPU D3/空闲/显存刷新状态转换延迟容忍度压低为 1，减少重负载切换时的节能降频延迟（会增加待机功耗；原值自动纳入快照可回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\Power\\TransitionLatency",
+      "allowedInLite": false
+    },
+    {
+      "id": "power.device-selective-suspend-sweep",
+      "category": "GraphicsMmcssPower",
+      "risk": "HighRisk",
+      "title": "全局关闭硬件设备选择性挂起与空闲节能（Enum & Class 扫描）",
+      "reason": "遍历禁用 Enum/Class 下的 EnhancedPowerManagement / SelectiveSuspend / D3Cold 等 13 类节能挂起项（高危：涉及全设备电源状态，部分主板/USB4/PCIe 休眠唤醒易触发 0x9F 蓝屏，已移出自动一键预设，支持逐键快照回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Enum+Class (设备电源节能扫描)",
       "allowedInLite": false
     },
     {
@@ -1724,6 +2161,78 @@
       "title": "扩容会话子系统桌面堆与请求线程（SharedSection = 4096,81920,4096 · MaxRequestThreads = 255）",
       "reason": "仅精准替换 SubSystems\\Windows 中的 SharedSection=4096,81920,4096 段与 MaxRequestThreads=255 并发上限，保留本机原有 csrss 与 ServerDll 参数链（重启生效，可快照回滚）。",
       "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\SubSystems\\Windows",
+      "allowedInLite": false
+    },
+    {
+      "id": "pnp.legacy-dma",
+      "category": "InputAndMsi",
+      "risk": "HighRisk",
+      "title": "禁用 Legacy ISA DMA 控制器占位设备（PNP0200）",
+      "reason": "PCIe 总线设备均使用自身 Bus Master DMA，禁用传统 8237 DMA 占位设备。",
+      "targetDisplay": "PnP [System|PNP0200|Direct memory access controller|直接内存访问控制器] dma",
+      "allowedInLite": false
+    },
+    {
+      "id": "pnp.legacy-pic",
+      "category": "InputAndMsi",
+      "risk": "HighRisk",
+      "title": "禁用 Legacy 8259 可编程中断控制器（PIC）",
+      "reason": "现代多核系统由 APIC/MSI 接管中断；仅处理 System 类 Legacy PIC 设备，支持一键回滚重新启用。",
+      "targetDisplay": "PnP [System|PNP0000|Programmable Interrupt Controller|可编程中断控制器] pic",
+      "allowedInLite": false
+    },
+    {
+      "id": "service.bits",
+      "category": "NetworkAndServices",
+      "risk": "HighRisk",
+      "title": "禁用后台智能传输服务（BITS）",
+      "reason": "高危进阶项（需手动显式勾选，已移出默认全量极限预设）：禁止后台空闲带宽静默拉取补丁（需更新或打开商店时可一键恢复）（禁止自动关闭系统更新与传输服务，避免安全补丁与驱动获取中断，可快照回滚）。",
+      "targetDisplay": "service BITS StartType",
+      "allowedInLite": false
+    },
+    {
+      "id": "service.wuauserv",
+      "category": "NetworkAndServices",
+      "risk": "HighRisk",
+      "title": "禁用 Windows Update 服务（wuauserv）",
+      "reason": "高危进阶项（需手动显式勾选，已移出默认全量极限预设）：冻结系统更新服务后台扫描偷跑掉帧（需更新或打开商店时可一键恢复）（禁止自动关闭系统更新与传输服务，避免安全补丁与驱动获取中断，可快照回滚）。",
+      "targetDisplay": "service wuauserv StartType",
+      "allowedInLite": false
+    },
+    {
+      "id": "kernel.dpc-timeout",
+      "category": "TimerAndScheduler",
+      "risk": "HighRisk",
+      "title": "内核 DPC 超时检测调优（DpcTimeout = 0）",
+      "reason": "关闭 DPC 超时监视周期（高危进阶项，已移出自动一键预设，重启生效）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel\\DpcTimeout",
+      "allowedInLite": false
+    },
+    {
+      "id": "kernel.dpc-watchdog-period",
+      "category": "TimerAndScheduler",
+      "risk": "HighRisk",
+      "title": "内核 DPC Watchdog 周期清零（DpcWatchdogPeriod = 0）",
+      "reason": "高危进阶项：禁用内核 DPC 看门狗卡死检测与保护周期（影响驱动故障检测且在部分平台未必带来正向收益）；已移出默认全量极限预设，仅限高危进阶手动显式勾选（重启生效，可快照回滚）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel\\DpcWatchdogPeriod",
+      "allowedInLite": false
+    },
+    {
+      "id": "kernel.dpc-watchdog-profile-offset",
+      "category": "TimerAndScheduler",
+      "risk": "HighRisk",
+      "title": "内核 DPC Watchdog 采样偏移清零（DpcWatchdogProfileOffset = 0）",
+      "reason": "关闭 DPC Watchdog 性能采样偏移（高危进阶项，已移出自动一键预设，重启生效）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel\\DpcWatchdogProfileOffset",
+      "allowedInLite": false
+    },
+    {
+      "id": "mem.disable-paging-executive",
+      "category": "TimerAndScheduler",
+      "risk": "HighRisk",
+      "title": "内核与驱动常驻物理内存（DisablePagingExecutive = 1）",
+      "reason": "禁止 Windows 将核心系统驱动与内核执行体换出到虚拟内存分页文件（高危：16GB 及以下内存主机运行大型 UE5 游戏易爆内存闪退，已移出自动一键预设，需重启生效）。",
+      "targetDisplay": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\\DisablePagingExecutive",
       "allowedInLite": false
     }
   ]
