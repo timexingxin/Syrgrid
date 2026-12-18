@@ -1,8 +1,8 @@
 <p><kbd><a href="./README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./SECURITY-AND-TRUST.en.md">English</a></p>
 
-# Syrgrid (v1.8.8) 安全架构、权限边界与可核验信任说明
+# Syrgrid (v1.9.0) 安全架构、权限边界与可核验信任说明
 
-本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio `v1.8.8`）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名与开源验证层状态。
+本文档面向安全审计人员、高级硬件玩家及普通用户，**如实披露** Syrgrid（CoreForge Studio `v1.9.0`）的进程隔离、内核驱动清单、管理员权限边界、网络行为、本地保护机制以及当前的代码签名与开源验证层状态。
 
 ---
 
@@ -16,7 +16,7 @@
 | Ring-0 内核驱动 | **零内核驱动**：不附带、不安装、不加载 `PawnIO`、`WinRing0` 或任何第三方驱动 | 仅使用开源官方签名的 **PawnIO**（绝不含 WinRing0） |
 | 特权硬件子进程 | **无**（物理不构建、不打包 `worker\CoreForge.HardwareWorker.exe`） | 独立可随时启停的 `worker\CoreForge.HardwareWorker.exe` |
 | 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 显卡超频 / 电压 / 频率 / 内存时序写入能力；`gpu.oc.*` 全系 RPC 与含硬件超频子域的快照回滚均在服务端硬拦截） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR + 系统签名 NVIDIA `nvapi64.dll` / `nvml.dll` 原生显卡超频与温控（零 `RTCore64.sys`） |
-| 游戏调度与系统优化 | 仅调用公开 Win32 用户态调度 API（不注入 DLL、不 Hook、不读游戏内存）；需系统级权限的优化项按需提示 | 完整五档核心调度、系统内核调优与硬件底层超频 |
+| 游戏调度与系统优化 | 仅调用公开 Win32 用户态调度 API（不注入 DLL、不 Hook、不读游戏内存）；110 项透明安全调优白名单（`open-specs/lite-safe-tweaks-manifest.json`） | 完整五档核心调度、系统内核调优与硬件底层超频 |
 | 数据目录 / 自启 / 更新隔离 | `%LOCALAPPDATA%\SyrgridLite`；`\SyrgridLite\Autostart`（`LeastPrivilege`）；仅接收 `SyrgridLite-*` 更新包并硬拦截 Pro 包 | `%LOCALAPPDATA%\CoreForgeStudio`；`\CoreForgeStudio\Autostart`（`HighestAvailable`）；仅接收 Pro 更新包并排除 Lite 包 |
 
 > 两个版本可共存于同一台 Windows 电脑，配置目录、单实例互斥量、计划任务与在线更新通道均完全隔离，不会互相覆盖或误升。

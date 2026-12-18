@@ -13,7 +13,7 @@
 
 <p>
   <a href="https://syrgrid.vercel.app"><strong>官方网站</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.8"><strong>下载 v1.8.8</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.0"><strong>下载 v1.9.0</strong></a> &nbsp;·&nbsp;
   <a href="./SECURITY-AND-TRUST.md"><strong>安全与信任披露</strong></a> &nbsp;·&nbsp;
   <a href="./tools/Verify-SyrgridTrust.ps1"><strong>MIT 静态 PE 审计脚本</strong></a> &nbsp;·&nbsp;
   <a href="./open-specs/lite-safe-tweaks-manifest.json"><strong>公开 Lite 调优清单</strong></a>
@@ -29,7 +29,7 @@
 
 现代桌面与移动平台（AMD 单/双 CCD 3D V-Cache、Intel 12–15 代 P+E+LP-E 异构大小核）上，游戏 1% Low 帧骤降与微卡顿通常来自后台进程抢占主力核、跨 CCD 缓存迁移以及高频外设中断干扰。Syrgrid 按两个物理隔离版本解决这一问题：
 
-- **Syrgrid Lite（永久免费 · 物理零内核驱动 · 免启动 UAC）**：面向大众竞技玩家。纯用户态 Win32 `CPU Sets` 三档核心调度（`G0 柔光` / `S1 凝锋` / `D2 双擎`）、后台杂务隔离池、101 项写前快照可回滚的系统低延迟调优、0.50ms 时钟守护、两段式低优 Standby 内存净空，以及《三角洲行动》与《CS2》官方 NVAPI 驱动档案优化。
+- **Syrgrid Lite（永久免费 · 物理零内核驱动 · 免启动 UAC）**：面向大众竞技玩家。纯用户态 Win32 `CPU Sets` 三档核心调度（`G0 柔光` / `S1 凝锋` / `D2 双擎`）、后台杂务隔离池、110 项写前快照可回滚的系统低延迟调优、0.50ms 时钟守护、两段式低优 Standby 内存净空，以及《三角洲行动》与《CS2》官方 NVAPI 驱动档案优化。
 - **Syrgrid Pro（现阶段免费开放体验 · 硬件极客完整版）**：在包含 Lite 全部能力（可一键无损导入规则与快照）的基础上，解锁五档核心调度（新增 `X3 穹顶` 与 `P0 磐阵`）、PresentMon A-B-A 帧时间对比实验室、隔离式硬件子进程（AMD SMU/PBO/CO、Intel 13 个白名单 MSR、DDR5 时序分析、原生 NVIDIA NVAPI/NVML 显卡超频温控与 45 秒开机熔断）及 BYO-ISO 驱动备份辅助工作台。
 
 <div align="center">
@@ -50,7 +50,7 @@
 2. **反作弊政策免责**：Syrgrid 绝不向游戏进程注入 DLL、不 Hook 渲染管线、不读写游戏进程内存，仅调用 Windows 公开用户态调度与官方驱动接口。**但本工具未经任何反作弊厂商（ACE / Vanguard / EAC / BattlEye 等）官方认证或背书**；各厂商策略随时可能变更，使用调度功能的风险由用户自行承担。
 3. **硬件超频与固件风险（仅 Pro）**：CPU 负压/功耗墙、显卡超频与 DDR5 时序调整受个体硅片体质与散热限制，可能导致不稳定、蓝屏或无法开机（需 Clear CMOS 恢复）。所有底层写入均需用户主动操作并留存写前快照。
 4. **合规原则（零改版系统镜像 / 零公共 KMS）**：Syrgrid **不托管、不分发也不担保任何第三方修改版 Windows 镜像**（Pro 重装辅助仅支持微软官方原版指引与用户自备本地 ISO），且**彻底移除所有公共/自定义 KMS 激活与 `/skms` 路径**（前端系统授权面板仅提供只读 Windows SLC 状态查询与官方激活设置入口；Pro 后端仅保留受永久授权防降级护栏保护的本地诊断与可选正版零售/OEM 密钥接口）。
-5. **内部验证范围说明**：当前 `1,798` 项自动化测试与代码复查均为开发团队内部回归验证结果，尚未附带第三方机构审计报告；外人可通过下方 MIT 开源静态 PE 审计脚本、`ProcMon` 与 VirusTotal 独立核验发行包行为。
+5. **内部验证范围说明**：当前 `1,960` 项自动化测试与代码复查均为开发团队内部回归验证结果，尚未附带第三方机构审计报告；外人可通过下方 MIT 开源静态 PE 审计脚本、`ProcMon` 与 VirusTotal 独立核验发行包行为。
 
 ---
 
@@ -61,7 +61,7 @@
 | **内核驱动** | **物理零内核驱动**（零 `.sys`、零 `PawnIO`、零 `HardwareWorker`） | 按需使用开源签名驱动 **PawnIO**（绝不含高危 `WinRing0` / `RTCore64`） |
 | **启动权限** | `asInvoker`（标准用户直接启动，零开箱 UAC） | `requireAdministrator`（硬件子进程支持顶栏一键停用释放句柄） |
 | **核心调度** | 3 档纯用户态调度（`G0 柔光` / `S1 凝锋` / `D2 双擎`）+ 核心池 | 完整 5 档（新增 `X3 穹顶` / `P0 磐阵`）+ MSI 中断绑核 |
-| **系统调优** | 101 项声明式安全白名单（见 [`open-specs/`](./open-specs/lite-safe-tweaks-manifest.json)） | 完整 385 项系统调优 + NVIDIA DRS 档案 + PresentMon A-B-A 实验台 |
+| **系统调优** | 110 项声明式安全白名单（见 [`open-specs/`](./open-specs/lite-safe-tweaks-manifest.json)） | 完整 394 项系统调优 + NVIDIA DRS 档案 + PresentMon A-B-A 实验台 |
 | **底层超频 / 显卡** | 物理剥离、服务端硬拦截 | AMD SMU/APCB、Intel 13 项白名单 MSR、原生 NVAPI 显卡超频温控 |
 | **价格与许可** | 永久免费 · 专有 EULA（[`LICENSE`](./LICENSE)） | 现阶段免费开放体验 · 专有 EULA（[`LICENSE`](./LICENSE)） |
 
@@ -72,17 +72,16 @@
 
 ---
 
-## 4. 下载 `v1.8.8` 与离线独立校验
+## 4. 下载 `v1.9.0` 与离线独立校验
 
-> 所有发行包均来自 [GitHub Releases `v1.8.8`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.8.8)，内附 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`SECURITY-AND-TRUST.md`、`SHA256SUMS.txt` 与 `build-provenance.json`。
+> 所有发行包均来自 [GitHub Releases `v1.9.0`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.0)，内附 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`SECURITY-AND-TRUST.md`、`SHA256SUMS.txt` 与 `build-provenance.json`。
 
 | 发行资产 | 适用人群 | 大小 | SHA-256 校验值 | 下载直链 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（免 UAC） | `73.64 MB` | `2405305b4cc1bf96609d3e0f21ec76d64d5d274ba061f0326f04410381e985e2` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.8/SyrgridLite-Portable-win-x64.zip) |
-| **Syrgrid Pro 单文件安装包** | 硬件玩家 / 完整工作台 | `187.46 MB` | `3bd1a2aba5a150755f1aadff58188714737d3253a88a24f45f4c2d5805ef7cc8` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.8/Syrgrid-Setup-win-x64.exe) |
-| **Syrgrid Pro 绿色免安装版** | U 盘便携 / 免安装体验 | `114.78 MB` | `97a41f58e50f78ee7f7eb1e59045fe172bf86007cd51a02f9d5d6226b4848672` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.8/Syrgrid-Portable-win-x64.zip) |
-| **统一校验清单** | 离线对账 | `286 B` | `dc69dd80b942ed30e4c9a3ddc88b5e8eb54918d66e7ef0fa8a237ca660857d48` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.8/SHA256SUMS.txt) |
-| **ES256 离线签名清单** | 防篡改验签（P-256） | `709 B` | `32efc0b1d32cb0f4a6cf1cbf058d0a8b7ab453cdc30e8da49c5a40dd91f4434e` | [`release-manifest.syrgm1`](https://github.com/timexingxin/Syrgrid/releases/download/v1.8.8/release-manifest.syrgm1) |
+| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（免 UAC） | `74.02 MB` | `b6e77fb9708bdfade96b40f174091fceae41c5fe04cf62807d91c1adfddccc88` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.0/SyrgridLite-Portable-win-x64.zip) |
+| **Syrgrid Pro 单文件安装包** | 硬件玩家 / 完整工作台 | `187.91 MB` | `ad22328411356a62d7af54673e37ba3ccb678314093ac610ba5905f31376bb24` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.0/Syrgrid-Setup-win-x64.exe) |
+| **Syrgrid Pro 绿色免安装版** | U 盘便携 / 免安装体验 | `115.22 MB` | `f386d348c744c176e1f7bbb01e7e2b2449cf3f6e5b6de4c22df0c919b9bea81e` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.0/Syrgrid-Portable-win-x64.zip) |
+| **统一校验清单** | 离线对账 | `286 B` | `d746b44f0797a1801bb121b91d061e180519986b299e9cdce6279f787e80e62d` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.0/SHA256SUMS.txt) |
 
 - **内嵌第三方签名组件固定 SHA-256（执行前均经 `WinVerifyTrust` 核验）**：
   - `MicrosoftEdgeWebview2Setup.exe`（`CN=Microsoft Corporation`）：`32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4`
@@ -106,5 +105,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.
 - [公开可核验信任证据、代码签名运维手册与商业 IP 边界](./docs/PUBLIC-VERIFICATION-AND-IP-BOUNDARY.md)
 - [多平台硬件与反作弊兼容性矩阵](./docs/HARDWARE-COMPATIBILITY-MATRIX.md)
 - [PresentMon A-B-A 基准测试协议](./docs/BENCHMARK-AND-BETA-PROTOCOL.md)
-- [Syrgrid Lite 101 项透明系统调优规则清单（JSON）](./open-specs/lite-safe-tweaks-manifest.json)
+- [Syrgrid Lite 110 项透明系统调优规则清单（JSON）](./open-specs/lite-safe-tweaks-manifest.json)
 - [双层许可证与免责声明 (`LICENSE`)](./LICENSE) · [第三方开源组件声明 (`THIRD-PARTY-NOTICES.md`)](./THIRD-PARTY-NOTICES.md)
