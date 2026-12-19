@@ -13,7 +13,7 @@
 
 <p>
   <a href="https://syrgrid.vercel.app"><strong>官方网站</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.1"><strong>下载 v1.9.1</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.2"><strong>下载 v1.9.2</strong></a> &nbsp;·&nbsp;
   <a href="./SECURITY-AND-TRUST.md"><strong>安全与信任披露</strong></a> &nbsp;·&nbsp;
   <a href="./tools/Verify-SyrgridTrust.ps1"><strong>MIT 静态 PE 审计脚本</strong></a> &nbsp;·&nbsp;
   <a href="./open-specs/lite-safe-tweaks-manifest.json"><strong>公开 Lite 调优清单</strong></a>
@@ -50,7 +50,7 @@
 2. **反作弊政策免责**：Syrgrid 绝不向游戏进程注入 DLL、不 Hook 渲染管线、不读写游戏进程内存，仅调用 Windows 公开用户态调度与官方驱动接口。**但本工具未经任何反作弊厂商（ACE / Vanguard / EAC / BattlEye 等）官方认证或背书**；各厂商策略随时可能变更，使用调度功能的风险由用户自行承担。
 3. **硬件超频与固件风险（仅 Pro）**：CPU 负压/功耗墙、显卡超频与 DDR5 时序调整受个体硅片体质与散热限制，可能导致不稳定、蓝屏或无法开机（需 Clear CMOS 恢复）。所有底层写入均需用户主动操作并留存写前快照。
 4. **合规原则（零改版系统镜像 / 零公共 KMS）**：Syrgrid **不托管、不分发也不担保任何第三方修改版 Windows 镜像**（Pro 重装辅助仅支持微软官方原版指引与用户自备本地 ISO），且**彻底移除所有公共/自定义 KMS 激活与 `/skms` 路径**（前端系统授权面板仅提供只读 Windows SLC 状态查询与官方激活设置入口；Pro 后端仅保留受永久授权防降级护栏保护的本地诊断与可选正版零售/OEM 密钥接口）。
-5. **内部验证范围说明**：当前 `1,984` 项自动化测试与代码复查均为开发团队内部回归验证结果，尚未附带第三方机构审计报告；外人可通过下方 MIT 开源静态 PE 审计脚本、`ProcMon` 与 VirusTotal 独立核验发行包行为。
+5. **内部验证范围说明**：当前 `2,268` 项自动化测试与代码复查均为开发团队内部回归验证结果，尚未附带第三方机构审计报告；外人可通过下方 MIT 开源静态 PE 审计脚本、`ProcMon` 与 VirusTotal 独立核验发行包行为。
 
 ---
 
@@ -72,17 +72,17 @@
 
 ---
 
-## 4. 下载 `v1.9.1` 与离线独立校验
+## 4. 下载 `v1.9.2` 与离线独立校验
 
-> 所有发行包均来自 [GitHub Releases `v1.9.1`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.1)，内附 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`SECURITY-AND-TRUST.md`、`SHA256SUMS.txt` 与 `build-provenance.json`。
+> 所有发行包均来自 [GitHub Releases `v1.9.2`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.2)，内附 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`SECURITY-AND-TRUST.md`、`SHA256SUMS.txt` 与 `build-provenance.json`。
 
 | 发行资产 | 适用人群 | 大小 | SHA-256 校验值 | 下载直链 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（免 UAC） | `74.10 MB` | `0f312fb7d3d764a297b5b707db1b991c27306669955fcbee21f8ed851e901d18` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.1/SyrgridLite-Portable-win-x64.zip) |
-| **Syrgrid Pro 单文件安装包** | 硬件玩家 / 完整工作台 | `188.00 MB` | `bda571374fe2e6d3d91e141821c5f0a2d150ba470cd9e5e437ae1dd7917afa39` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.1/Syrgrid-Setup-win-x64.exe) |
-| **Syrgrid Pro 绿色免安装版** | U 盘便携 / 免安装体验 | `115.31 MB` | `d158bd1bb1138fde60adada9610115e9c853a3341989d5d2e0b5e430cc120fd1` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.1/Syrgrid-Portable-win-x64.zip) |
-| **统一校验清单** | 离线对账 | `286 B` | `2ed4ec4f2174024bff7a6858880fc1efd195fc630147721493462d7f01c20ff4` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.1/SHA256SUMS.txt) |
-| **ES256 签名清单** | 防篡改验签 | `709 B` | `5350272895b0466fc3b210a58cc264e36ed2c80b61c163d3b3592c642978b1be` | [`release-manifest.syrgm1`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.1/release-manifest.syrgm1) |
+| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（免 UAC） | `74.16 MB` | `251f89df37a711f43757756ee74dd411147cf2c0be6e320f02c22dac559ab379` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.2/SyrgridLite-Portable-win-x64.zip) |
+| **Syrgrid Pro 单文件安装包** | 硬件玩家 / 完整工作台 | `188.11 MB` | `80a1792f113c79499285677cac67d16eeede2066652b25726ae9fe8c12b4805b` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.2/Syrgrid-Setup-win-x64.exe) |
+| **Syrgrid Pro 绿色免安装版** | U 盘便携 / 免安装体验 | `115.43 MB` | `ee7ca3235fcf9992332e538a9812a5788966d82e56da8298cd6b67051ef53368` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.2/Syrgrid-Portable-win-x64.zip) |
+| **统一校验清单** | 离线对账 | `286 B` | `ff3383782246d3ae854b883a0d5c5b5e00fd5eb70da1359a529356973451bc66` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.2/SHA256SUMS.txt) |
+| **ES256 签名清单** | 防篡改验签 | `709 B` | `d695eeeba949eee7ab794df8d592a7009ed812eeeeb82a67e86e3f2badf11915` | [`release-manifest.syrgm1`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.2/release-manifest.syrgm1) |
 
 - **内嵌第三方签名组件固定 SHA-256（执行前均经 `WinVerifyTrust` 核验）**：
   - `MicrosoftEdgeWebview2Setup.exe`（`CN=Microsoft Corporation`）：`32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4`
