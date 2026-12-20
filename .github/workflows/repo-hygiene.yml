@@ -169,6 +169,8 @@ jobs:
           if ($report.artifactsCheck.signedManifestVerified -ne $false) { throw "signedManifestVerified should be false, got '$($report.artifactsCheck.signedManifestVerified)'." }
           if (-not (@($report.failures) | Where-Object { $_ -match 'release-manifest\.syrgm1 is missing' })) { throw "Expected a 'release-manifest.syrgm1 is missing' failure, got: $(@($report.failures) -join ' | ')" }
           Write-Host "Missing-manifest negative test PASSED."
+          # The verifier's expected non-zero exit is still in $LASTEXITCODE; the Actions pwsh wrapper would re-raise it
+          exit 0
 
       - name: Negative tests - tampered or forged signature on an exempted WPF DLL must fail
         shell: pwsh
@@ -222,3 +224,5 @@ jobs:
               Write-Host "[$case/$shell] negative test PASSED."
             }
           }
+          # The verifier's expected non-zero exit is still in $LASTEXITCODE; the Actions pwsh wrapper would re-raise it
+          exit 0
