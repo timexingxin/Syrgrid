@@ -141,7 +141,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
-          gh release download --repo "$env:GITHUB_REPOSITORY" --dir release-artifacts
+          gh release download --repo "$env:GITHUB_REPOSITORY" --dir release-artifacts --pattern '*'
           Get-ChildItem release-artifacts | Format-Table Name, Length
 
       - name: Run verifier (PowerShell 7)
