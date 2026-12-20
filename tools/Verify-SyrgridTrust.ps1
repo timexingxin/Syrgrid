@@ -3,8 +3,15 @@
     Standalone, MIT-licensed, strictly read-only release artifact, content-level PE/metadata zero-driver, host hygiene, and PresentMon A-B-A benchmark integrity verifier for Syrgrid (CoreForge Studio).
 
 .DESCRIPTION
-    Performs strictly read-only, zero-disk-write, zero-Assembly.Load verification checks.
+    Performs strictly read-only verification checks. Audited release files are parsed as bytes in memory:
+    they are never extracted to disk, executed, or loaded into the CLR (zero Assembly.Load).
+    Note: the embedded C# auditor below is compiled with Add-Type. On Windows PowerShell 5.1 the C# compiler
+    writes its own temporary build files under %TEMP%; PowerShell 7+ compiles it in memory.
     Compatible with Windows PowerShell 5.1 (.NET Framework 4.8) and PowerShell 7+ (.NET 8+).
+
+    Scope limits (static analysis): encrypted or packed payloads (for example an encrypted embedded WebUI pack)
+    cannot be inspected and are listed as opaque resources; runtime dynamic loading (LoadLibrary/GetProcAddress,
+    NativeLibrary.Load, launching external tools) is invisible to a static audit. Pair with ProcMon for runtime checks.
 
     Checks performed:
       1. Release Artifact & SHA256SUMS.txt Integrity (with strict path-traversal rejection),
@@ -27,13 +34,18 @@
 
 .PARAMETER JsonOutput
     Emits a structured machine-readable JSON verification report to stdout instead of console text.
+
+.PARAMETER AllowMissingSignedManifest
+    Only for releases published before v1.8.8, which shipped without release-manifest.syrgm1.
+    By default a missing signed manifest fails verification, so deleting the manifest cannot skip the signature check.
 #>
 [CmdletBinding()]
 param(
     [string]$ArtifactsDir = "artifacts",
     [string]$BenchmarkProofJson = "",
     [string[]]$CsvPaths = @(),
-    [switch]$JsonOutput
+    [switch]$JsonOutput,
+    [switch]$AllowMissingSignedManifest
 )
 
 Set-StrictMode -Version Latest
@@ -69,6 +81,7 @@ namespace SyrgridTrustAudit
         public bool IsPe;
         public ushort PeSubsystem;
         public string Sha256;
+        public string HeadHex;
         public string[] NativeImportDlls;
         public bool HasKernelDriverImports;
         public string ParseError;
@@ -80,6 +93,7 @@ namespace SyrgridTrustAudit
         public bool IsPe64;
         public ushort Subsystem;
         public bool IsManaged;
+        public bool HasAuthenticodeDirectory;
         public string PublicKeyToken;
         public string[] NativeImportDlls;
         public string[] NativeImportFunctions;
@@ -132,6 +146,29 @@ namespace SyrgridTrustAudit
             public uint VirtualAddress;
             public uint SizeOfRawData;
             public uint PointerToRawData;
+        }
+
+        // Inflates a bundle entry without letting the output grow past the size the bundle header declares
+        // (a crafted entry could otherwise expand far beyond its declared size and exhaust memory).
+        private static byte[] InflateBounded(byte[] src, int offset, int count, long expectedSize)
+        {
+            if (expectedSize < 0 || expectedSize > int.MaxValue) throw new InvalidDataException("Declared bundle entry size out of range");
+            using (var cmp = new MemoryStream(src, offset, count, false))
+            using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
+            using (var outMs = new MemoryStream((int)expectedSize))
+            {
+                var buf = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = def.Read(buf, 0, buf.Length)) > 0)
+                {
+                    total += read;
+                    if (total > expectedSize) throw new InvalidDataException("Compressed bundle entry inflates beyond its declared size (fail-closed)");
+                    outMs.Write(buf, 0, read);
+                }
+                if (total != expectedSize) throw new InvalidDataException("Compressed bundle entry inflated size differs from its declared size (fail-closed)");
+                return outMs.ToArray();
+            }
         }
 
         private static string ComputeSha256Hex(byte[] data, int offset, int count)
@@ -278,6 +315,12 @@ namespace SyrgridTrustAudit
                 int ddOff = optOff + (is64 ? 0x70 : 0x60);
                 uint numDd = ReadU32(data, ddOff - 4);
                 if (numDd > 16) numDd = 16;
+
+                // DataDirectory[4] (Certificate Table) holds an Authenticode signature when present
+                if (numDd > 4 && ddOff + 5 * 8 <= optOff + optSize)
+                {
+                    result.HasAuthenticodeDirectory = ReadU32(data, ddOff + 4 * 8 + 4) > 0;
+                }
 
                 int secOff = optOff + optSize;
                 if (secOff + numSections * 40 > data.Length)
@@ -602,6 +645,7 @@ namespace SyrgridTrustAudit
                     IsPe = false,
                     PeSubsystem = 0,
                     Sha256 = "",
+                    HeadHex = "",
                     NativeImportDlls = new string[0],
                     HasKernelDriverImports = false
                 };
@@ -619,6 +663,9 @@ namespace SyrgridTrustAudit
                             if (inspectResources && len > 0)
                             {
                                 info.Sha256 = ComputeSha256Hex(data, contentStart, (int)len);
+                                var head = new StringBuilder(8);
+                                for (int h = 0; h < 4 && h < (int)len; h++) head.Append(data[contentStart + h].ToString("x2"));
+                                info.HeadHex = head.ToString();
                                 if (len >= 64 && data[contentStart] == 0x4D && data[contentStart + 1] == 0x5A)
                                 {
                                     byte[] sub = new byte[len];
@@ -696,6 +743,8 @@ namespace SyrgridTrustAudit
             string pinLower = string.IsNullOrEmpty(expectedWorkerPinHex) ? "" : expectedWorkerPinHex.Trim().ToLowerInvariant();
             string pinUpper = string.IsNullOrEmpty(expectedWorkerPinHex) ? "" : expectedWorkerPinHex.Trim().ToUpperInvariant();
 
+            try
+            {
             using (var ms = new MemoryStream(exeBytes, false))
             using (var br = new BinaryReader(ms, Encoding.UTF8, true))
             {
@@ -746,13 +795,7 @@ namespace SyrgridTrustAudit
                             {
                                 if (offset + compressedSize <= exeBytes.Length)
                                 {
-                                    using (var cmp = new MemoryStream(exeBytes, (int)offset, (int)compressedSize, false))
-                                    using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
-                                    using (var outMs = new MemoryStream((int)size))
-                                    {
-                                        def.CopyTo(outMs);
-                                        raw = outMs.ToArray();
-                                    }
+                                    raw = InflateBounded(exeBytes, (int)offset, (int)compressedSize, size);
                                 }
                                 else
                                 {
@@ -792,6 +835,12 @@ namespace SyrgridTrustAudit
                     entries.Add(entryInfo);
                 }
             }
+            }
+            catch (Exception ex)
+            {
+                // A truncated or malformed bundle header is reported as a structured failure instead of aborting the whole run
+                res.Error = "Malformed single-file bundle header or manifest (fail-closed): " + ex.Message;
+            }
 
             res.Entries = entries.ToArray();
             return res;
@@ -806,6 +855,8 @@ namespace SyrgridTrustAudit
             if (bundleOffset <= 0 || bundleOffset >= exeBytes.Length - 20) return null;
 
             var candidateAsms = new List<byte[]>();
+            try
+            {
             using (var ms = new MemoryStream(exeBytes, false))
             using (var br = new BinaryReader(ms, Encoding.UTF8, true))
             {
@@ -836,13 +887,7 @@ namespace SyrgridTrustAudit
                     if (compressedSize > 0)
                     {
                         if (offset + compressedSize > exeBytes.Length) continue;
-                        using (var cmp = new MemoryStream(exeBytes, (int)offset, (int)compressedSize, false))
-                        using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
-                        using (var outMs = new MemoryStream((int)size))
-                        {
-                            def.CopyTo(outMs);
-                            asmBytes = outMs.ToArray();
-                        }
+                        asmBytes = InflateBounded(exeBytes, (int)offset, (int)compressedSize, size);
                     }
                     else
                     {
@@ -853,10 +898,18 @@ namespace SyrgridTrustAudit
                     if (asmBytes != null) candidateAsms.Add(asmBytes);
                 }
             }
+            }
+            catch (Exception)
+            {
+                // Malformed bundle: caller treats a null result as a fail-closed "payload missing" failure
+                return null;
+            }
 
             foreach (var asmBytes in candidateAsms)
             {
-                byte[] found = TryExtractManagedResource(asmBytes, resourceNameSuffix);
+                byte[] found = null;
+                try { found = TryExtractManagedResource(asmBytes, resourceNameSuffix); }
+                catch (Exception) { found = null; }
                 if (found != null) return found;
             }
             return null;
@@ -1047,8 +1100,15 @@ foreach ($api in @(
     "SetWindowsHookEx", "SetWindowsHookExW", "SetWindowsHookExA",
     "CreateService", "CreateServiceW", "CreateServiceA",
     "DeviceIoControl", "NtLoadDriver", "ZwLoadDriver",
-    "NtReadVirtualMemory", "NtWriteVirtualMemory"
+    "NtReadVirtualMemory", "NtWriteVirtualMemory",
+    "ZwReadVirtualMemory", "ZwWriteVirtualMemory",
+    "NtCreateThreadEx", "ZwCreateThreadEx", "RtlCreateUserThread", "NtQueueApcThread",
+    "SetupDiCallClassInstaller", "UpdateDriverForPlugAndPlayDevicesW", "UpdateDriverForPlugAndPlayDevicesA",
+    "DiInstallDriverW", "DiInstallDriverA", "FilterLoad"
 )) { [void]$ForbiddenLiteApis.Add($api) }
+
+# PE subsystems that indicate kernel-mode or firmware code: 1 = NATIVE (kernel driver), 10-13 = EFI application/drivers
+$KernelOrFirmwareSubsystems = @(1, 10, 11, 12, 13)
 
 # Official Microsoft .NET 8 / WPF / WinForms strong-name PublicKeyTokens (verified statically from ECMA-335 Assembly table #Blob)
 $MicrosoftFrameworkPublicKeyTokens = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
@@ -1066,6 +1126,38 @@ $AllowedFrameworkApiMap = @{
     "System.Windows.Forms.Primitives.dll"    = @("SetWindowsHookExW")
     "UIAutomationClientSideProviders.dll"    = @("ReadProcessMemory", "VirtualAllocEx", "WriteProcessMemory")
     "WindowsBase.dll"                        = @("SetWindowsHookExW")
+}
+
+# Microsoft-signed native WPF runtime DLLs shipped next to SyrgridLite.exe (top level of the Lite ZIP).
+# An exemption applies ONLY when the file carries a valid Authenticode signature from Microsoft Corporation.
+$AllowedSignedNativeRuntimeApiMap = @{
+    "D3DCompiler_47_cor3.dll" = @("DeviceIoControl")
+    "PenImc_cor3.dll"         = @("SetWindowsHookExW")
+}
+$AuthenticodeContentSupported = (Get-Command Get-AuthenticodeSignature).Parameters.ContainsKey("Content")
+$SignerCheckCache = @{}
+
+function Test-IsMicrosoftSignedBytes {
+    param(
+        [Parameter(Mandatory = $true)][string]$LeafName,
+        [Parameter(Mandatory = $true)][byte[]]$Bytes
+    )
+    # Verifies the Authenticode signature of an in-memory file (PowerShell builds with -Content support only).
+    # Returns $true / $false, or $null when this PowerShell cannot verify in-memory content.
+    if (-not $AuthenticodeContentSupported) { return $null }
+    $key = (Get-BytesSha256Hex -Bytes $Bytes)
+    if ($SignerCheckCache.ContainsKey($key)) { return $SignerCheckCache[$key] }
+    $ok = $false
+    try {
+        $sig = Get-AuthenticodeSignature -Content $Bytes -SourcePathOrExtension $LeafName
+        $ok = ($sig.Status -eq [System.Management.Automation.SignatureStatus]::Valid) -and
+              ($null -ne $sig.SignerCertificate) -and
+              ([string]$sig.SignerCertificate.Subject -match '(^|,\s*)O=Microsoft Corporation(,|$)')
+    } catch {
+        $ok = $false
+    }
+    $SignerCheckCache[$key] = $ok
+    return $ok
 }
 
 function Test-IsExemptMicrosoftFrameworkApi {
@@ -1535,9 +1627,17 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             }
         }
 
-        # Pure in-memory ES256 release-manifest.syrgm1 verification (fail-closed if present)
+        # Pure in-memory ES256 release-manifest.syrgm1 verification (fail-closed; required since v1.8.8)
         $manifestPath = Join-Path $ResolvedArtifactsDir "release-manifest.syrgm1"
-        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            if ($AllowMissingSignedManifest) {
+                $Warnings.Add("release-manifest.syrgm1 is missing; signature check skipped because -AllowMissingSignedManifest was given (only valid for releases before v1.8.8).")
+            } else {
+                $check1Failed = $true
+                $ArtifactsReport.signedManifestVerified = $false
+                $Failures.Add("release-manifest.syrgm1 is missing in '$ResolvedArtifactsDir' (fail-closed). Download it from the same GitHub Release, or pass -AllowMissingSignedManifest for releases before v1.8.8.")
+            }
+        } else {
             $manifestVerified = $false
             try {
                 $embeddedManifestKeys = @{
@@ -1647,9 +1747,11 @@ $LiteAuditReport = [ordered]@{
     bundleEntriesAudited        = 0
     embeddedResourcesAudited    = 0
     allBundlePInvokeAudited     = 0
+    topLevelPeApisAudited       = 0
     zeroKernelDriverProvenance  = $false
-    zeroDiskWritesOrClrLoad     = $true
-    staticAuditScopeNote        = "Audits EVERY PE, bundle entry, embedded resource, and P/Invoke ImplMap (only 4 Microsoft strong-named .NET/WPF runtime DLLs have minimal exact-API exemptions). Static PE analysis does not cover runtime dynamic loading (e.g., GetProcAddress/NativeLibrary.Load); pair with Sysinternals ProcMon/TCPView for dynamic verification."
+    auditedFilesNeverWrittenOrLoaded = $true
+    staticAuditScopeNote        = "Audits the imports and P/Invokes of EVERY top-level ZIP PE and single-file bundle entry, plus every unencrypted embedded resource. Exemptions: 4 Microsoft .NET/WPF runtime assemblies (matched by file name plus the PublicKeyToken declared in their own metadata, which is not cryptographically verified) and 2 native WPF runtime DLLs (only when Authenticode-signed by Microsoft). Encrypted or packed resources are listed under opaqueResources because their contents cannot be inspected. Static analysis does not cover runtime dynamic loading (e.g., GetProcAddress/NativeLibrary.Load) or launched external tools; pair with Sysinternals ProcMon/TCPView for dynamic verification."
+    opaqueResources             = @()
     violations                  = @()
 }
 
@@ -1672,6 +1774,10 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 
             $foundLiteExe = $false
             $foundEngineInBundle = $false
+            $topLevelPInvokeCount = 0
+            $opaqueResources = New-Object System.Collections.Generic.List[object]
+            # Resource formats whose container is understood: .resources (CE CA EF BE), .ico (00 00 01 00), .png (89 50 4E 47)
+            $KnownResourceHeads = @("cecaefbe", "00000100", "89504e47")
             $peAuditedCount = 0
             $bundleEntryCount = 0
             $embResCount = 0
@@ -1708,6 +1814,30 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                     if ($pe.HasKernelDriverImports) {
                         $violations.Add("Content-level PE audit detected kernel-mode driver imports ($($pe.NativeImportDlls -join ', ')) in '$fullName'.")
                     }
+                    if ($pe.Subsystem -ne 1 -and $KernelOrFirmwareSubsystems -contains [int]$pe.Subsystem) {
+                        $violations.Add("Content-level PE audit detected EFI/firmware image (Subsystem=$($pe.Subsystem)) disguised as '$fullName'.")
+                    }
+
+                    # Forbidden-API audit on EVERY top-level PE in the ZIP (not only single-file bundle entries)
+                    $topLevelPInvokeCount++
+                    foreach ($fn in @($pe.PInvokeFunctions) + @($pe.NativeImportFunctions)) {
+                        if (-not $ForbiddenLiteApis.Contains($fn)) { continue }
+                        if ($pe.IsManaged -and (Test-IsExemptMicrosoftFrameworkApi -AssemblyLeafName $leafName -PublicKeyToken $pe.PublicKeyToken -ApiName $fn)) { continue }
+
+                        $nativeAllowed = $false
+                        foreach ($k in $AllowedSignedNativeRuntimeApiMap.Keys) {
+                            if ($k -ieq $leafName -and (@($AllowedSignedNativeRuntimeApiMap[$k]) -icontains $fn)) { $nativeAllowed = $true }
+                        }
+                        if ($nativeAllowed -and $pe.HasAuthenticodeDirectory) {
+                            $signedByMs = Test-IsMicrosoftSignedBytes -LeafName $leafName -Bytes $entryBytes
+                            if ($signedByMs -eq $true) { continue }
+                            if ($null -eq $signedByMs) {
+                                $Warnings.Add("'$fullName' imports '$fn' and is exempted by file name only: this PowerShell ($($PSVersionTable.PSVersion)) cannot verify Authenticode signatures of in-memory files. Run with PowerShell 7+ to confirm the Microsoft signature.")
+                                continue
+                            }
+                        }
+                        $violations.Add("Forbidden API '$fn' imported by top-level Lite ZIP PE '$fullName' (only Microsoft-signed WPF runtime DLLs have exact-API exemptions).")
+                    }
                     foreach ($r in $pe.EmbeddedResources) {
                         $embResCount++
                         if ($r.IsPe -and -not [string]::IsNullOrEmpty($r.ParseError)) {
@@ -1718,6 +1848,8 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                         }
                         if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
                             $violations.Add("Embedded resource '$($r.Name)' inside '$fullName' contains a Windows kernel driver PE (Subsystem=$($r.PeSubsystem)).")
+                        } elseif ($r.IsPe -and ($KernelOrFirmwareSubsystems -contains [int]$r.PeSubsystem)) {
+                            $violations.Add("Embedded resource '$($r.Name)' inside '$fullName' contains an EFI/firmware PE (Subsystem=$($r.PeSubsystem)).")
                         }
                         if ($r.IsPe -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
                             $violations.Add("Unexpected embedded PE executable '$($r.Name)' (SHA-256 $($r.Sha256)) inside '$fullName' (only official WebView2Setup.exe is permitted).")
@@ -1726,6 +1858,9 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 
                     # Audit .NET Single-File Bundle if present (works on any PE regardless of filename)
                     $bundle = [SyrgridTrustAudit.StaticPeAuditor]::AuditSingleFileBundle($entryBytes, "")
+                    if ($bundle.BundleFound -and -not [string]::IsNullOrWhiteSpace($bundle.Error)) {
+                        $violations.Add("Single-file bundle inside '$fullName' could not be fully parsed: $($bundle.Error)")
+                    }
                     if ($bundle.BundleFound) {
                         if ($bundle.FoundCoreForgeEngine) { $foundEngineInBundle = $true }
                         foreach ($be in $bundle.Entries) {
@@ -1749,6 +1884,9 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                                 }
                                 if ($bPe.HasKernelDriverImports) {
                                     $violations.Add("Content-level bundle audit detected kernel-mode imports ($($bPe.NativeImportDlls -join ', ')) at '$($be.RelativePath)' inside '$fullName'.")
+                                }
+                                if ($bPe.Subsystem -ne 1 -and $KernelOrFirmwareSubsystems -contains [int]$bPe.Subsystem) {
+                                    $violations.Add("Content-level bundle audit detected EFI/firmware image (Subsystem=$($bPe.Subsystem)) at '$($be.RelativePath)' inside '$fullName'.")
                                 }
 
                                 # Audit P/Invoke & Native Imports on EVERY bundled PE regardless of assembly name (prevents rename bypass!)
@@ -1774,6 +1912,13 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                                     }
                                     if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
                                         $violations.Add("Content-level scan detected embedded kernel driver PE in resource '$($r.Name)' inside bundled '$($be.RelativePath)'.")
+                                    } elseif ($r.IsPe -and ($KernelOrFirmwareSubsystems -contains [int]$r.PeSubsystem)) {
+                                        $violations.Add("Content-level scan detected embedded EFI/firmware PE in resource '$($r.Name)' inside bundled '$($be.RelativePath)'.")
+                                    }
+                                    # Inventory resources the static auditor cannot see into (encrypted/packed blobs) in non-Microsoft assemblies
+                                    if (-not $r.IsPe -and $r.ByteLength -ge 65536 -and -not $MicrosoftFrameworkPublicKeyTokens.Contains([string]$bPe.PublicKeyToken) -and
+                                        -not ($KnownResourceHeads -contains [string]$r.HeadHex)) {
+                                        $opaqueResources.Add([ordered]@{ assembly = $be.RelativePath; resource = $r.Name; sizeBytes = $r.ByteLength; sha256 = $r.Sha256 })
                                     }
                                     if ($r.IsPe -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
                                         $violations.Add("Unexpected embedded PE executable in resource '$($r.Name)' (SHA-256 $($r.Sha256)) inside bundled '$($be.RelativePath)' (only official WebView2Setup.exe is permitted).")
@@ -1791,6 +1936,11 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             $LiteAuditReport.bundleEntriesAudited = $bundleEntryCount
             $LiteAuditReport.embeddedResourcesAudited = $embResCount
             $LiteAuditReport.allBundlePInvokeAudited = $appPInvokeCount
+            $LiteAuditReport.topLevelPeApisAudited = $topLevelPInvokeCount
+            $LiteAuditReport.opaqueResources = $opaqueResources.ToArray()
+            foreach ($o in $opaqueResources) {
+                $Warnings.Add("Opaque (encrypted/packed) resource not inspectable by static audit: '$($o.resource)' in '$($o.assembly)' ($($o.sizeBytes) bytes, SHA-256 $($o.sha256)).")
+            }
 
             if (-not $foundLiteExe) {
                 $violations.Add("Expected SyrgridLite.exe was not found inside SyrgridLite-Portable-win-x64.zip.")
@@ -2062,7 +2212,7 @@ if ($JsonOutput) {
     Write-Host "========================================================================"
     Write-Host " Syrgrid Static Release, Content-Level PE & Integrity Verifier (Read-Only)"
     Write-Host "========================================================================"
-    Write-Host (" PowerShell : {0} | UTC : {1} | Zero Disk Writes / Zero Assembly.Load" -f $SummaryObject.psVersion, $SummaryObject.verifiedAtUtc)
+    Write-Host (" PowerShell : {0} | UTC : {1} | Audited files are never written to disk or loaded (zero Assembly.Load)" -f $SummaryObject.psVersion, $SummaryObject.verifiedAtUtc)
     Write-Host ""
 
     Write-Host ("[1/4] Release Artifact & SHA256SUMS Integrity : [{0}]" -f $ArtifactsReport.status)
@@ -2091,7 +2241,10 @@ if ($JsonOutput) {
     Write-Host ""
     Write-Host ("[2/4] Syrgrid Lite Content-Level PE/Bundle Audit : [{0}]" -f $LiteAuditReport.status)
     if ($LiteAuditReport.status -eq "PASSED") {
-        Write-Host ("      [PASS] Inspected {0} ZIP entries, {1} bundle entries, {2} PEs, {3} embedded resources, {4} bundled PEs' P/Invokes in memory (zero rename bypass): 0 kernel drivers (Subsystem=NATIVE / ntoskrnl), 0 PawnIO/unexpected embedded PEs, 0 injection/driver-install APIs" -f $LiteAuditReport.entryCount, $LiteAuditReport.bundleEntriesAudited, $LiteAuditReport.peFilesAudited, $LiteAuditReport.embeddedResourcesAudited, $LiteAuditReport.allBundlePInvokeAudited)
+        Write-Host ("      [PASS] Inspected {0} ZIP entries, {1} bundle entries, {2} PEs, {3} embedded resources, imports/P-Invokes of {4} bundled + {5} top-level PEs in memory: 0 kernel/EFI drivers (Subsystem=NATIVE/EFI / ntoskrnl), 0 PawnIO/unexpected embedded PEs, 0 listed injection/driver-install APIs" -f $LiteAuditReport.entryCount, $LiteAuditReport.bundleEntriesAudited, $LiteAuditReport.peFilesAudited, $LiteAuditReport.embeddedResourcesAudited, $LiteAuditReport.allBundlePInvokeAudited, $LiteAuditReport.topLevelPeApisAudited)
+        if (@($LiteAuditReport.opaqueResources).Count -gt 0) {
+            Write-Host ("      [INFO] {0} encrypted/packed resource(s) could not be inspected (see Warnings); static audit cannot prove their contents." -f @($LiteAuditReport.opaqueResources).Count)
+        }
     }
 
     Write-Host ""

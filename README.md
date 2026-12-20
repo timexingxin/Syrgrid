@@ -34,7 +34,7 @@
 
 <div align="center">
   <img src="assets/lite-home.webp" width="96%" alt="Syrgrid Lite 主界面" />
-  <p><sub>Syrgrid Lite：零内核驱动、免 UAC 即开的一键核心调度与可回滚低延迟工作台</sub></p>
+  <p><sub>Syrgrid Lite：零内核驱动、启动免 UAC 的一键核心调度与可回滚低延迟工作台</sub></p>
 </div>
 
 <div align="center">
@@ -59,7 +59,7 @@
 | 对比维度 | Syrgrid Lite（推荐大多数玩家） | Syrgrid Pro（硬件极客与完整工作台） |
 | :--- | :--- | :--- |
 | **内核驱动** | **物理零内核驱动**（零 `.sys`、零 `PawnIO`、零 `HardwareWorker`） | 按需使用开源签名驱动 **PawnIO**（绝不含高危 `WinRing0` / `RTCore64`） |
-| **启动权限** | `asInvoker`（标准用户直接启动，零开箱 UAC） | `requireAdministrator`（硬件子进程支持顶栏一键停用释放句柄） |
+| **启动权限** | `asInvoker`（标准用户直接启动，零开箱 UAC；应用写入 HKLM / BCD 等系统级优化项时按需弹出 UAC） | `requireAdministrator`（硬件子进程支持顶栏一键停用释放句柄） |
 | **核心调度** | 3 档纯用户态调度（`G0 柔光` / `S1 凝锋` / `D2 双擎`）+ 核心池 | 完整 5 档（新增 `X3 穹顶` / `P0 磐阵`）+ MSI 中断绑核 |
 | **系统调优** | 110 项声明式安全白名单（见 [`open-specs/`](./open-specs/lite-safe-tweaks-manifest.json)） | 完整 394 项系统调优 + NVIDIA DRS 档案 + PresentMon A-B-A 实验台 |
 | **底层超频 / 显卡** | 物理剥离、服务端硬拦截 | AMD SMU/APCB、Intel 13 项白名单 MSR、原生 NVAPI 显卡超频温控 |
@@ -78,7 +78,7 @@
 
 | 发行资产 | 适用人群 | 大小 | SHA-256 校验值 | 下载直链 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（免 UAC） | `74.16 MB` | `9281f221cfb5c667e2ccad602e18a9804045aa8f0b11d2302a9557304119e26f` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/SyrgridLite-Portable-win-x64.zip) |
+| **Syrgrid Lite 零内核驱动版** | 绝大多数竞技玩家（启动免 UAC） | `74.16 MB` | `9281f221cfb5c667e2ccad602e18a9804045aa8f0b11d2302a9557304119e26f` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/SyrgridLite-Portable-win-x64.zip) |
 | **Syrgrid Pro 单文件安装包** | 硬件玩家 / 完整工作台 | `188.11 MB` | `5dfd65ff414210052fd526d277e8d931797b48ebfe70e00e77ca7b513d252e53` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/Syrgrid-Setup-win-x64.exe) |
 | **Syrgrid Pro 绿色免安装版** | U 盘便携 / 免安装体验 | `115.43 MB` | `794c902b6e2e8b9e0cc120f1614ee76324c0a4a02d2adb26776fa08af006ab0f` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/Syrgrid-Portable-win-x64.zip) |
 | **统一校验清单** | 离线对账 | `286 B` | `345b9d7635d6bf1df6a44e4402d19a8c9fc8573ffafae3996ace730ebd31d6f2` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/SHA256SUMS.txt) |
@@ -92,11 +92,15 @@
 ### 不运行程序直接执行内容级 PE 静态核验
 
 ```powershell
-# 纯内存只读审计（零临时文件落盘、零 Assembly.Load）：
-# 核对 SHA256SUMS、拦截路径穿越、解析 Lite 包内全部 PE 头 / Bundle / 嵌入式资源与 P/Invoke 导入表，
-# 验证 0 内核驱动（Subsystem=NATIVE / ntoskrnl）、0 未授权内嵌 PE、0 内存注入或驱动安装 API。
+# 纯内存只读审计（被检文件不落盘、不执行、零 Assembly.Load）：
+# 核对 SHA256SUMS 与 ES256 签名清单（缺少 release-manifest.syrgm1 即判失败）、拦截路径穿越，
+# 解析 Lite 包内全部顶层 PE、Bundle 条目、未加密嵌入式资源与 P/Invoke / 导入表，
+# 验证 0 内核/EFI 驱动（Subsystem=NATIVE / ntoskrnl）、0 未授权内嵌 PE、0 清单所列内存注入或驱动安装 API。
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 ```
+
+- **静态审计的边界**：加密或打包的资源（例如加密内嵌的前端界面包）无法查看内容，脚本会在报告中逐个列出；运行时动态加载（`LoadLibrary` / `GetProcAddress`）与调用外部程序也不在静态审计范围内，请配合 `ProcMon` 做运行时核验。在 Windows PowerShell 5.1 下，脚本用 `Add-Type` 编译内置审计器时，编译器会在 `%TEMP%` 生成自身的临时文件。
+- **ES256 发布签名公钥指纹（SPKI SHA-256）**：`c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`。签名公钥内置在校验脚本中；请把此指纹与官方网站等其他渠道公布的指纹比对，避免脚本与安装包被同时替换。
 
 ---
 

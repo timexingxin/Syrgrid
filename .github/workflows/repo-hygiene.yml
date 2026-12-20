@@ -124,3 +124,41 @@ jobs:
             throw "Expected content-level PE Subsystem==1 native driver check in Verify-SyrgridTrust.ps1"
           }
           Write-Host "Verify-SyrgridTrust.ps1 AST parse and zero-Assembly.Load static check PASSED."
+  verify-latest-release:
+    # Runs the verifier end-to-end against the real assets of the latest GitHub Release,
+    # under both PowerShell 7 and Windows PowerShell 5.1, so a verifier change that breaks on real packages fails CI.
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download latest release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
+          gh release download --repo "$env:GITHUB_REPOSITORY" --dir release-artifacts
+          Get-ChildItem release-artifacts | Format-Table Name, Length
+
+      - name: Run verifier (PowerShell 7)
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/Verify-SyrgridTrust.ps1 -ArtifactsDir release-artifacts
+          if ($LASTEXITCODE -ne 0) { throw "Verify-SyrgridTrust.ps1 failed under PowerShell 7 (exit $LASTEXITCODE)" }
+
+      - name: Run verifier (Windows PowerShell 5.1)
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir release-artifacts
+          if ($LASTEXITCODE -ne 0) { throw "Verify-SyrgridTrust.ps1 failed under Windows PowerShell 5.1 (exit $LASTEXITCODE)" }
+
+      - name: Negative test - missing signed manifest must fail
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path no-manifest | Out-Null
+          Copy-Item release-artifacts\* no-manifest\ -Exclude release-manifest.syrgm1
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/Verify-SyrgridTrust.ps1 -ArtifactsDir no-manifest -JsonOutput | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "Verifier passed without release-manifest.syrgm1; expected fail-closed." }
+          Write-Host "Missing-manifest negative test PASSED (verifier failed closed as expected)."
