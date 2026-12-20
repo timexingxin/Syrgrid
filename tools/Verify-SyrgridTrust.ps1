@@ -1339,9 +1339,10 @@ namespace SyrgridTrustAudit
                 X509Certificate2 signer = cms.SignerInfos[0].Certificate;
                 if (signer == null) { r.Error = "Signer certificate not present"; return r; }
                 r.SignerSubject = signer.Subject;
-                foreach (string part in signer.Subject.Split(','))
+                // One RDN per line (Format(true)), so a comma inside another attribute value cannot fake an O= match
+                foreach (string rdn in signer.SubjectName.Format(true).Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
-                    if (string.Equals(part.Trim(), "O=Microsoft Corporation", StringComparison.Ordinal)) r.SignerIsMicrosoft = true;
+                    if (string.Equals(rdn.Trim(), "O=Microsoft Corporation", StringComparison.Ordinal)) r.SignerIsMicrosoft = true;
                 }
                 foreach (X509Extension ext in signer.Extensions)
                 {
