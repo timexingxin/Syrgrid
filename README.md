@@ -100,7 +100,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.
 ```
 
 - **静态审计的边界**：加密或打包的资源（例如加密内嵌的前端界面包）无法查看内容，脚本会在报告中逐个列出；运行时动态加载（`LoadLibrary` / `GetProcAddress`）与调用外部程序也不在静态审计范围内，请配合 `ProcMon` 做运行时核验。在 Windows PowerShell 5.1 下，脚本用 `Add-Type` 编译内置审计器时，编译器会在 `%TEMP%` 生成自身的临时文件。
-- **ES256 发布签名公钥指纹（SPKI SHA-256）**：`c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`。签名公钥内置在校验脚本中；请把此指纹与官方网站等其他渠道公布的指纹比对，避免脚本与安装包被同时替换。
+- **ES256 发布签名公钥指纹（SPKI SHA-256）**：`c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`。签名公钥内置在校验脚本中。官网也独立公布了同一指纹：见 [官网下载区](https://syrgrid.vercel.app/#download) 与 [`/.well-known/syrgrid-release-signing-key.txt`](https://syrgrid.vercel.app/.well-known/syrgrid-release-signing-key.txt)。请核对两处一致，避免仓库里的脚本与安装包被同时替换；两处不一致时不要运行安装包。
 
 ---
 

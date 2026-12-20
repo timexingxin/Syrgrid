@@ -100,7 +100,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.
 ```
 
 - **Limits of the static audit**: encrypted or packed resources (such as the encrypted embedded WebUI pack) cannot be inspected and are listed one by one in the report; runtime dynamic loading (`LoadLibrary` / `GetProcAddress`) and launched external tools are outside static analysis, so pair it with `ProcMon` for runtime checks. On Windows PowerShell 5.1, compiling the built-in auditor with `Add-Type` makes the C# compiler write its own temporary files under `%TEMP%`.
-- **ES256 release signing key fingerprint (SPKI SHA-256)**: `c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`. The public key is embedded in the verifier script; compare this fingerprint with the one published through other channels such as the official website, so the script and the packages cannot be swapped together unnoticed.
+- **ES256 release signing key fingerprint (SPKI SHA-256)**: `c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`. The public key is embedded in the verifier script. The website publishes the same fingerprint independently, in its [download section](https://syrgrid.vercel.app/#download) and at [`/.well-known/syrgrid-release-signing-key.txt`](https://syrgrid.vercel.app/.well-known/syrgrid-release-signing-key.txt). Check that both match, so the script and the packages in this repository cannot be swapped together unnoticed; if they differ, do not run the packages.
 
 ---
 

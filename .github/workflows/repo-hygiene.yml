@@ -226,3 +226,38 @@ jobs:
           }
           # The verifier's expected non-zero exit is still in $LASTEXITCODE; the Actions pwsh wrapper would re-raise it
           exit 0
+
+  release-key-fingerprint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Embedded key, docs and website must publish the same fingerprint
+        env:
+          WEBSITE_KEY_URL: https://syrgrid.vercel.app/.well-known/syrgrid-release-signing-key.txt
+        run: |
+          set -euo pipefail
+          # SPKI SHA-256 of every PEM public key embedded in the verifier
+          mapfile -t fps < <(python3 -I - tools/Verify-SyrgridTrust.ps1 <<'PY'
+          import base64, hashlib, re, sys
+          text = open(sys.argv[1], encoding="utf-8").read()
+          for body in re.findall(r"-----BEGIN PUBLIC KEY-----(.*?)-----END PUBLIC KEY-----", text, re.S):
+              print(hashlib.sha256(base64.b64decode("".join(body.split()))).hexdigest())
+          PY
+          )
+          if [ "${#fps[@]}" -ne 1 ]; then echo "Expected exactly one embedded release key, found ${#fps[@]}"; exit 1; fi
+          fp="${fps[0]}"
+          echo "Embedded release key SPKI SHA-256: $fp"
+          for f in README.md README.en.md SECURITY-AND-TRUST.md SECURITY-AND-TRUST.en.md; do
+            grep -q "$fp" "$f" || { echo "$f does not publish the embedded key fingerprint $fp"; exit 1; }
+          done
+          code=$(curl -sSL --max-time 15 -o website-key.txt -w '%{http_code}' "$WEBSITE_KEY_URL") || true
+          if [ "$code" = "200" ]; then
+            grep -q "$fp" website-key.txt || { echo "Website publishes a different release key fingerprint:"; cat website-key.txt; exit 1; }
+            echo "Website fingerprint matches."
+          else
+            echo "::warning::Website key file not reachable (HTTP $code): $WEBSITE_KEY_URL"
+          fi
