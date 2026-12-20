@@ -13,7 +13,7 @@
 
 <p>
   <a href="https://syrgrid.vercel.app"><strong>Website</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.3"><strong>Download v1.9.3</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.4"><strong>Download v1.9.4</strong></a> &nbsp;·&nbsp;
   <a href="./SECURITY-AND-TRUST.en.md"><strong>Security &amp; Trust</strong></a> &nbsp;·&nbsp;
   <a href="./tools/Verify-SyrgridTrust.ps1"><strong>MIT Static PE Auditor</strong></a> &nbsp;·&nbsp;
   <a href="./open-specs/lite-safe-tweaks-manifest.json"><strong>Open Lite Tweaks Manifest</strong></a>
@@ -72,17 +72,17 @@ On modern heterogeneous CPUs (AMD single/dual-CCD 3D V-Cache and Intel 12th–15
 
 ---
 
-## 4. Download `v1.9.3` & Offline Static Verification
+## 4. Download `v1.9.4` & Offline Static Verification
 
-> Official binaries are published via [GitHub Releases `v1.9.3`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.3). Every archive includes `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SECURITY-AND-TRUST.md`, `SHA256SUMS.txt`, and `build-provenance.json`.
+> Official binaries are published via [GitHub Releases `v1.9.4`](https://github.com/timexingxin/Syrgrid/releases/tag/v1.9.4). Every archive includes `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SECURITY-AND-TRUST.md`, `SHA256SUMS.txt`, and `build-provenance.json`.
 
 | Release Asset | Target Audience | Size | SHA-256 Checksum | Download |
 | :--- | :--- | :--- | :--- | :--- |
-| **Syrgrid Lite (Zero-Driver)** | Most competitive gamers (no startup UAC) | `74.16 MB` | `10ec77f8282a2526426cd081f676597a8b3a07e6afc669a653c931a8b1f2c19f` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.3/SyrgridLite-Portable-win-x64.zip) |
-| **Syrgrid Pro Installer** | Full hardware & benchmark workbench | `188.11 MB` | `f2d1ba8b4c2ccc79deec4936265dfbae0573e01c2e531edd2ad80773be974078` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.3/Syrgrid-Setup-win-x64.exe) |
-| **Syrgrid Pro Portable** | USB / portable evaluation | `115.42 MB` | `b964d8bc0a58ee812c589ef5926e8bfca7b222e9977477539a0a5a6bbcbae483` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.3/Syrgrid-Portable-win-x64.zip) |
-| **Unified Checksums** | Offline verification | `286 B` | `f951796a06412b6576ad0793f77916e334b76d37cfe0383142de4618805955ec` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.3/SHA256SUMS.txt) |
-| **ES256 Signed Manifest** | Signature verification | `709 B` | `a2721ff27867c1d12021f113d03e8beaf0743a353d8300452bc52ab5e0aadfc4` | [`release-manifest.syrgm1`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.3/release-manifest.syrgm1) |
+| **Syrgrid Lite (Zero-Driver)** | Most competitive gamers (no startup UAC) | `74.16 MB` | `9281f221cfb5c667e2ccad602e18a9804045aa8f0b11d2302a9557304119e26f` | [`SyrgridLite-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/SyrgridLite-Portable-win-x64.zip) |
+| **Syrgrid Pro Installer** | Full hardware & benchmark workbench | `188.11 MB` | `5dfd65ff414210052fd526d277e8d931797b48ebfe70e00e77ca7b513d252e53` | [`Syrgrid-Setup-win-x64.exe`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/Syrgrid-Setup-win-x64.exe) |
+| **Syrgrid Pro Portable** | USB / portable evaluation | `115.43 MB` | `794c902b6e2e8b9e0cc120f1614ee76324c0a4a02d2adb26776fa08af006ab0f` | [`Syrgrid-Portable-win-x64.zip`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/Syrgrid-Portable-win-x64.zip) |
+| **Unified Checksums** | Offline verification | `286 B` | `345b9d7635d6bf1df6a44e4402d19a8c9fc8573ffafae3996ace730ebd31d6f2` | [`SHA256SUMS.txt`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/SHA256SUMS.txt) |
+| **ES256 Signed Manifest** | Signature verification | `709 B` | `0c3bfd00b1d2d6e8da304631f1a210d8d6281f041d4a342590918a1a71ac6d2e` | [`release-manifest.syrgm1`](https://github.com/timexingxin/Syrgrid/releases/download/v1.9.4/release-manifest.syrgm1) |
 
 - **Pinned Embedded Third-Party Signed Binaries (verified via `WinVerifyTrust` prior to execution)**:
   - `MicrosoftEdgeWebview2Setup.exe` (`CN=Microsoft Corporation`): `32b9a5803be0d338b20f3faf9bd0932bead82320158c03d3807eddca081494b4`
