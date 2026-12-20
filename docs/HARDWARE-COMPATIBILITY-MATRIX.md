@@ -1,8 +1,8 @@
 <p><kbd><a href="../README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./HARDWARE-COMPATIBILITY-MATRIX.en.md">English</a></p>
 
-# Syrgrid (v1.8.5) 多平台硬件与反作弊兼容性矩阵
+# Syrgrid (v1.9.4) 多平台硬件与反作弊兼容性矩阵
 
-本文档定义 Syrgrid `v1.8.5`（含零内核驱动版 **Syrgrid Lite** 与完整硬件版 **Syrgrid Pro**，全系内置中/英双语实时切换）在主流 AMD / Intel 处理器拓扑、显卡架构、桌面与移动内存子系统以及主流内核级反作弊环境下的**真实支持能力、降级边界与推荐配置**。
+本文档定义 Syrgrid `v1.9.4`（含零内核驱动版 **Syrgrid Lite** 与完整硬件版 **Syrgrid Pro**，全系内置中/英双语实时切换）在主流 AMD / Intel 处理器拓扑、显卡架构、桌面与移动内存子系统以及主流内核级反作弊环境下的**真实支持能力、降级边界与推荐配置**。
 
 关联文档：
 - 项目总览主页：[../README.md](../README.md)（English: [../README.en.md](../README.en.md)）
