@@ -1134,7 +1134,8 @@ $AllowedSignedNativeRuntimeApiMap = @{
     "D3DCompiler_47_cor3.dll" = @("DeviceIoControl")
     "PenImc_cor3.dll"         = @("SetWindowsHookExW")
 }
-$AuthenticodeContentSupported = (Get-Command Get-AuthenticodeSignature).Parameters.ContainsKey("Content")
+$AuthenticodeCmd = Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue
+$AuthenticodeContentSupported = ($null -ne $AuthenticodeCmd) -and $AuthenticodeCmd.Parameters.ContainsKey("Content")
 $SignerCheckCache = @{}
 
 function Test-IsMicrosoftSignedBytes {
@@ -1248,7 +1249,7 @@ function Test-SafeRelativeArtifactPath {
     foreach ($seg in $segments) {
         if ($seg -eq ".." -or $seg -eq "." -or [string]::IsNullOrWhiteSpace($seg)) { return $null }
     }
-    $baseFull = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/') + '\'
+    $baseFull = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
     $candidateFull = [System.IO.Path]::GetFullPath((Join-Path $BaseDir $RelativeName))
     if (-not $candidateFull.StartsWith($baseFull, [System.StringComparison]::OrdinalIgnoreCase)) {
         return $null
@@ -1681,24 +1682,25 @@ Zu+Np037emY4ppiEtMrqMhO8fzjP5qjE8FMSCvpttXNnOARxgbrcG4R7qA==
                 if ($spki.Length -ne 91 -or $spki[26] -ne 0x04) {
                     throw "Unexpected P-256 SPKI key encoding."
                 }
-                $cngBlob = New-Object byte[] 72
-                $cngBlob[0] = 0x45; $cngBlob[1] = 0x43; $cngBlob[2] = 0x53; $cngBlob[3] = 0x31
-                $cngBlob[4] = 0x20; $cngBlob[5] = 0x00; $cngBlob[6] = 0x00; $cngBlob[7] = 0x00
-                [Array]::Copy($spki, 27, $cngBlob, 8, 64)
-
-                $cngKey = [System.Security.Cryptography.CngKey]::Import($cngBlob, [System.Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
+                # Cross-platform ES256 verification (.NET Framework 4.7+ for Windows PowerShell 5.1, and .NET 6+ for PowerShell 7):
+                # P-256 public point Q = SPKI bytes 27..58 (X) and 59..90 (Y); signature is 64-byte IEEE P1363 (r || s).
+                $ecParams = New-Object System.Security.Cryptography.ECParameters
+                $ecParams.Curve = [System.Security.Cryptography.ECCurve+NamedCurves]::nistP256
+                $ecPoint = New-Object System.Security.Cryptography.ECPoint
+                $qx = New-Object byte[] 32
+                $qy = New-Object byte[] 32
+                [Array]::Copy($spki, 27, $qx, 0, 32)
+                [Array]::Copy($spki, 59, $qy, 0, 32)
+                $ecPoint.X = $qx
+                $ecPoint.Y = $qy
+                $ecParams.Q = $ecPoint
                 $sigValid = $false
+                $ecdsa = [System.Security.Cryptography.ECDsa]::Create($ecParams)
                 try {
-                    $ecdsa = New-Object System.Security.Cryptography.ECDsaCng($cngKey)
-                    try {
-                        $ecdsa.HashAlgorithm = [System.Security.Cryptography.CngAlgorithm]::Sha256
-                        $signingInput = [System.Text.Encoding]::ASCII.GetBytes("$($mParts[0]).$($mParts[1])")
-                        $sigValid = $ecdsa.VerifyData($signingInput, $sigBytes)
-                    } finally {
-                        $ecdsa.Dispose()
-                    }
+                    $signingInput = [System.Text.Encoding]::ASCII.GetBytes("$($mParts[0]).$($mParts[1])")
+                    $sigValid = $ecdsa.VerifyData($signingInput, $sigBytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
                 } finally {
-                    $cngKey.Dispose()
+                    $ecdsa.Dispose()
                 }
                 if (-not $sigValid) {
                     throw "ES256 signature verification failed."
@@ -1832,7 +1834,7 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                             $signedByMs = Test-IsMicrosoftSignedBytes -LeafName $leafName -Bytes $entryBytes
                             if ($signedByMs -eq $true) { continue }
                             if ($null -eq $signedByMs) {
-                                $Warnings.Add("'$fullName' imports '$fn' and is exempted by file name only: this PowerShell ($($PSVersionTable.PSVersion)) cannot verify Authenticode signatures of in-memory files. Run with PowerShell 7+ to confirm the Microsoft signature.")
+                                $Warnings.Add("'$fullName' imports '$fn' and is exempted by file name only: this PowerShell ($($PSVersionTable.PSVersion)) cannot verify Authenticode signatures of in-memory files. Run on Windows with PowerShell 7+ to confirm the Microsoft signature.")
                                 continue
                             }
                         }
