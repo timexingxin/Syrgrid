@@ -59,7 +59,7 @@ On modern heterogeneous CPUs (AMD single/dual-CCD 3D V-Cache and Intel 12th–15
 | Dimension | Syrgrid Lite (Recommended for Most Players) | Syrgrid Pro (Enthusiasts & Full Workbench) |
 | :--- | :--- | :--- |
 | **Kernel Drivers** | **Physically Zero** (0 `.sys`, 0 `PawnIO`, 0 `HardwareWorker`) | On-demand open-source signed **PawnIO** (strictly 0 `WinRing0` / `RTCore64`) |
-| **Startup Privileges** | `asInvoker` (standard user, zero startup UAC prompt) | `requireAdministrator` (hardware worker toggleable from toolbar) |
+| **Startup Privileges** | `asInvoker` (standard user, zero startup UAC prompt; UAC is requested on demand when applying HKLM / BCD system-level tweaks) | `requireAdministrator` (hardware worker toggleable from toolbar) |
 | **Core Scheduler** | 3 user-mode tiers (`G0 Gentle` / `S1 Focus` / `D2 Dual-Engine`) + Core Pool | Full 5 tiers (adds `X3 Apex` & `P0 PureCore`) + MSI interrupt pinning |
 | **OS Tuning** | 110 declarative safe rules ([`open-specs/`](./open-specs/lite-safe-tweaks-manifest.json)) | Full 394 OS tweaks + NVIDIA DRS profiles + PresentMon A-B-A lab |
 | **Hardware OC / GPU** | Excluded at build time & hard-blocked server-side | AMD SMU/APCB, 13 allowlisted Intel MSRs, native NVAPI GPU OC & fan control |
@@ -92,12 +92,15 @@ On modern heterogeneous CPUs (AMD single/dual-CCD 3D V-Cache and Intel 12th–15
 ### Run Content-Level Static PE Verification Before Executing Any Binary
 
 ```powershell
-# Pure in-memory read-only audit (zero temp DLLs on disk, zero Assembly.Load):
-# Verifies SHA256SUMS (with path-traversal rejection), inspects every PE header, .NET Single-File Bundle entry,
-# ECMA-335 ManifestResource byte payload, and app P/Invoke table — proving 0 kernel drivers (Subsystem=NATIVE / ntoskrnl),
-# 0 unexpected embedded PEs, and 0 memory-injection / driver-installation APIs in Syrgrid Lite.
+# Pure in-memory read-only audit (audited files are never written to disk, executed, or loaded via Assembly.Load):
+# Verifies SHA256SUMS and the ES256 signed manifest (a missing release-manifest.syrgm1 fails), rejects path traversal,
+# and inspects every top-level PE, .NET Single-File Bundle entry, unencrypted ManifestResource payload, and P/Invoke / import table,
+# checking for 0 kernel/EFI drivers (Subsystem=NATIVE/EFI / ntoskrnl), 0 unexpected embedded PEs, and 0 listed injection / driver-install APIs.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 ```
+
+- **Limits of the static audit**: encrypted or packed resources (such as the encrypted embedded WebUI pack) cannot be inspected and are listed one by one in the report; runtime dynamic loading (`LoadLibrary` / `GetProcAddress`) and launched external tools are outside static analysis, so pair it with `ProcMon` for runtime checks. On Windows PowerShell 5.1, compiling the built-in auditor with `Add-Type` makes the C# compiler write its own temporary files under `%TEMP%`.
+- **ES256 release signing key fingerprint (SPKI SHA-256)**: `c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`. The public key is embedded in the verifier script; compare this fingerprint with the one published through other channels such as the official website, so the script and the packages cannot be swapped together unnoticed.
 
 ---
 

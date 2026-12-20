@@ -12,7 +12,7 @@
 
 | 安全维度 | Syrgrid Lite（零内核驱动大众版） | Syrgrid Pro（硬件极客完整版） |
 |---|---|---|
-| 主程序与清单权限 | `SyrgridLite.exe`，`asInvoker`（标准用户直接启动，零 UAC 开箱弹窗） | `CoreForge.Host.exe`，`requireAdministrator` |
+| 主程序与清单权限 | `SyrgridLite.exe`，`asInvoker`（标准用户直接启动，零 UAC 开箱弹窗；仅在您主动应用写入 HKLM / BCD 等需要系统级权限的优化项时，按需弹出 Windows UAC 请求管理员权限） | `CoreForge.Host.exe`，`requireAdministrator` |
 | Ring-0 内核驱动 | **零内核驱动**：不附带、不安装、不加载 `PawnIO`、`WinRing0` 或任何第三方驱动 | 仅使用开源官方签名的 **PawnIO**（绝不含 WinRing0） |
 | 特权硬件子进程 | **无**（物理不构建、不打包 `worker\CoreForge.HardwareWorker.exe`） | 独立可随时启停的 `worker\CoreForge.HardwareWorker.exe` |
 | 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 显卡超频 / 电压 / 频率 / 内存时序写入能力；`gpu.oc.*` 全系 RPC 与含硬件超频子域的快照回滚均在服务端硬拦截） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR + 系统签名 NVIDIA `nvapi64.dll` / `nvml.dll` 原生显卡超频与温控（零 `RTCore64.sys`） |
@@ -102,10 +102,10 @@ Syrgrid **不包含任何遥测统计、埋点上报、崩溃日志自动上传�
 
 ## 7. 用户独立核验指南（MIT 开源零加载内容级 PE 审计脚本）
 
-下载发布包后，您可在**不运行主程序、不写盘、不向 CLR 加载待检程序集**的前提下，直接运行仓库 MIT 开源的纯内存静态 PE 审计脚本：
+下载发布包后，您可在**不运行主程序、不把待检文件写盘、不向 CLR 加载待检程序集**的前提下，直接运行仓库 MIT 开源的纯内存静态 PE 审计脚本（需同时下载同一 Release 的 `SHA256SUMS.txt` 与 `release-manifest.syrgm1`）。静态审计无法查看加密或打包资源的内容（脚本会逐个列出），也无法覆盖运行时动态加载；在 Windows PowerShell 5.1 下，`Add-Type` 编译内置审计器时会在 `%TEMP%` 生成编译器自身的临时文件。ES256 发布签名公钥指纹（SPKI SHA-256）为 `c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`，建议与其他渠道公布的指纹比对：
 
 ```powershell
-# 1. 运行纯内存内容级 PE / Bundle / 托管资源 / 导入表静态核验脚本（拒绝路径穿越，缺件 Fail-Closed，无法靠改名绕过）
+# 1. 运行纯内存内容级 PE / Bundle / 托管资源 / 导入表静态核验脚本（拒绝路径穿越，缺件 Fail-Closed，改名无法绕过；加密内容与运行时动态加载除外）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 
 # 2. 查阅公开透明的 Lite 系统调优声明式清单（open-specs/lite-safe-tweaks-manifest.json）与第三方开源许可（THIRD-PARTY-NOTICES.md）
