@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "Syrgrid Lite",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "license": "MIT (manifest specification only; see LICENSE Section A)",
   "generatedFrom": "CoreForge.Core.SystemTune.TuneCatalog + CoreForge.Core.Licensing.LiteRpcAllowlist",
   "summary": {
