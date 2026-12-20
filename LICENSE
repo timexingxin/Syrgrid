@@ -15,6 +15,11 @@ Applies EXCLUSIVELY to files located under:
   - open-specs/ (declarative tuning rule manifests and JSON schemas)
   - Public documentation text under docs/ and README*.md
 
+The MIT grant in this Section A covers text, code and data only. It does NOT
+extend to the images, logos or screenshots under assets/ (even where README*.md
+or docs/ display them), which are governed by Section C, nor to the Software
+governed by Section B.
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of these open verification scripts, specification files, and documentation
 (the "Open Verification Materials"), to deal in the Open Verification Materials
@@ -49,12 +54,29 @@ binaries distributed as "Syrgrid", "Syrgrid Pro", "Syrgrid Lite", or
    modified binaries, commercial resale, or bundling inside third-party software
    repacks without prior written consent is prohibited.
 
+   Reviews, Benchmarks & Media. Notwithstanding the "non-commercial" limit
+   above, you may install and run the Software to produce and publish reviews,
+   benchmarks, articles, videos, live streams and tutorials about it, including
+   monetized ones and work done for a publication or channel, and you may
+   publish benchmark and test results freely. This permission does not allow
+   redistributing the Software's binaries; link to the official GitHub
+   Releases instead.
+
+   Security Research & Verification. Nothing in this Agreement prohibits
+   good-faith security research or verification of the Software, including
+   hashing, static inspection of imports, resources and signatures (for
+   example with tools/Verify-SyrgridTrust.ps1), runtime monitoring (for
+   example with Process Monitor or Process Explorer), antivirus scanning, and
+   publishing the findings. We ask that vulnerabilities be reported to the
+   authors privately before they are published.
+
 2. Ownership & Intellectual Property
    All rights, title, and interest in and to the Software remain exclusively
    with the Syrgrid / CoreForge Studio Authors. Except as permitted by
-   applicable law, you may not decompile, reverse engineer, or extract
-   proprietary scheduling heuristics, hardware lookup tables, or embedded
-   assets for competing products. Third-party open-source and system components
+   applicable law or by the Security Research & Verification paragraph of
+   Section 1, you may not decompile, reverse engineer, or extract proprietary
+   scheduling heuristics, hardware lookup tables, or embedded assets for
+   competing products. Third-party open-source and system components
    included with the Software are governed by their respective licenses as
    disclosed in THIRD-PARTY-NOTICES.md.
 
@@ -90,3 +112,22 @@ binaries distributed as "Syrgrid", "Syrgrid Pro", "Syrgrid Lite", or
    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING HARDWARE DAMAGE,
    DATA LOSS, SYSTEM UNBOOTABILITY, OR GAME ACCOUNT PENALTIES) ARISING OUT OF
    OR IN CONNECTION WITH THE USE OR INABILITY TO USE THE SOFTWARE.
+
+================================================================================
+SECTION C — NAME, LOGO & SCREENSHOTS (NOT MIT; LIMITED PERMISSION)
+================================================================================
+
+Applies to the "Syrgrid" and "CoreForge Studio" names, assets/logo.svg,
+assets/logo.png, the screenshots under assets/ (*.webp), and the other images
+under assets/. Copyright (c) 2026 Syrgrid / CoreForge Studio Authors. All
+rights reserved, except as follows:
+
+1. You may use the names, the logo and the screenshots, unmodified (resizing
+   and cropping are allowed), to refer to Syrgrid in news coverage, reviews,
+   benchmarks, articles, videos, live streams, tutorials and academic or
+   security work, including monetized work.
+2. You may not use them to suggest that the Syrgrid / CoreForge Studio Authors
+   endorse, sponsor or are affiliated with you or your product, as the name or
+   logo of your own software or service, or to distribute modified or
+   repackaged builds of the Software.
+3. Any other use requires prior written permission.

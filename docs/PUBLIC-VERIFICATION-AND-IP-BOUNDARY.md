@@ -146,13 +146,15 @@ powershell -ExecutionPolicy Bypass -File E:\CoreForgeStudio\build-lite.ps1 `
 Remove-Item Env:\SYRGRID_SIGN_PFX_PASSWORD -ErrorAction SilentlyContinue
 ```
 
-### 3.4 方式 C：微软 Azure Trusted Signing（`Azure.CodeSigning.Dlib` 云端 HSM）集成规范
-微软 **Azure Trusted Signing**（原 Artifact Signing）无需邮寄实体 USB Token，且由微软根证书链签发，具备极佳的 Windows SmartScreen 初始信誉表现。其底层通过 `signtool.exe` 加载 `Azure.CodeSigning.Dlib.dll` 与 `metadata.json`（含 `Endpoint`、`CodeSigningAccountName`、`CertificateProfileName`）完成签名：
+### 3.4 方式 C：Microsoft Artifact Signing（原 Azure Trusted Signing，`Azure.CodeSigning.Dlib` 云端 HSM）集成规范
+微软 **Artifact Signing**（由 Trusted Signing 更名而来）无需实体 USB Token，证书链到微软根证书。底层通过 `signtool.exe` 加载 `Azure.CodeSigning.Dlib.dll` 与 `metadata.json`（含 `Endpoint`、`CodeSigningAccountName`、`CertificateProfileName`）完成签名。
 
-1. **前置依赖**：安装 Windows 10/11 SDK（含 x64 `signtool.exe` `10.0.22621.755+`）与 `Microsoft.Trusted.Signing.Client`（提供 `Azure.CodeSigning.Dlib.dll`），并在发版会话通过 `az login` 或环境变量配置仅限发版机使用的 Azure 服务主体凭证。
-2. **无缝接入现有构建流水线**：
-   - 在 `Invoke-OptionalAuthenticodeSign`（或通过阶段钩子扩展）中传入 `/fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 /dlib "<DlibPath>\Azure.CodeSigning.Dlib.dll" /dmdf "<ConfigPath>\trusted-signing-metadata.json"`；
-   - **尚未修改脚本参数时的零侵入直连技巧**：由于 `build-portable.ps1`、`build-installer.ps1` 与 `build-lite.ps1` 均在**签名步骤之前（且在计算 `$workerExeSha256` 之前）**调用 `-ObfuscatorCommand` 钩子并展开 `{TargetPath}`，运维人员甚至可在不改动构建脚本一行代码的前提下，直接通过 `-ObfuscatorCommand` 在正确时序点驱动 Azure Trusted Signing `dlib` 签署 `HardwareWorker`、`Host`、`Installer` 与 `LiteHost`（注意：若通过该钩子完成 `dlib` 签名，保持 `-SignCertThumbprint ""` 并核对产物的 `Get-AuthenticodeSignature` 为 `Valid`；长期演进建议在三个构建脚本中并列增加 `-TrustedSigningDlibPath` 与 `-TrustedSigningMetadataPath` 参数以使 `build-provenance.json` 自动标记 `authenticodeSigned: true`）。
+1. **申请资格（以微软官方快速入门为准）**：公共信任证书面向美国、加拿大、欧盟、英国、澳大利亚、新西兰、日本、韩国、新加坡、瑞士、挪威、以色列的**组织**；**个人开发者仅限美国和加拿大**，且 Azure 计费账户类型须为 Individual、法定姓名与地址须与政府签发证件一致，并需在 Microsoft Authenticator 中完成 Verified ID。免费、试用与赞助订阅不可用。**个人身份验证通过后，签名里的发布者（CN / O）就是本人法定姓名。**不签发 EV 证书。
+2. **前置依赖**：安装 Windows 10/11 SDK（x64 `signtool.exe` `10.0.22621.755+`，不支持 20348 版 SDK）、.NET 8 运行时、VC++ 运行库与 NuGet 包 `Microsoft.ArtifactSigning.Client`（提供 `bin\x64\Azure.CodeSigning.Dlib.dll`）；为发版身份分配 **Artifact Signing Certificate Profile Signer** 角色，并在发版会话通过 `az login` 或仅限发版机使用的服务主体完成认证。`metadata.json` 中的 `Endpoint` 必须与账户和证书配置文件所在区域一致（如 West US 2 为 `https://wus2.codesigning.azure.net`），否则会返回 403。
+3. **证书只有 3 天有效期，必须加时间戳**：每次签名都要带 `/tr "http://timestamp.acs.microsoft.com" /td SHA256`，否则 3 天后签名失效。由于叶证书每隔几天就会更换，**应用内更新的签名连续性守卫必须按发布者主体（CN / O）与微软 ID Verified 签发链判断，不能固定证书指纹**。
+4. **无缝接入现有构建流水线**：
+   - 在 `Invoke-OptionalAuthenticodeSign`（或通过阶段钩子扩展）中传入 `/fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 /dlib "<DlibPath>\Azure.CodeSigning.Dlib.dll" /dmdf "<ConfigPath>\artifact-signing-metadata.json"`；
+   - **尚未修改脚本参数时的零侵入直连技巧**：由于 `build-portable.ps1`、`build-installer.ps1` 与 `build-lite.ps1` 均在**签名步骤之前（且在计算 `$workerExeSha256` 之前）**调用 `-ObfuscatorCommand` 钩子并展开 `{TargetPath}`，运维人员可在不改动构建脚本的前提下，直接通过 `-ObfuscatorCommand` 在正确时序点驱动 `dlib` 签署 `HardwareWorker`、`Host`、`Installer` 与 `LiteHost`（若通过该钩子完成签名，保持 `-SignCertThumbprint ""` 并核对产物的 `Get-AuthenticodeSignature` 为 `Valid`；长期建议在三个构建脚本中并列增加 `-ArtifactSigningDlibPath` 与 `-ArtifactSigningMetadataPath` 参数，使 `build-provenance.json` 自动标记 `authenticodeSigned: true`）。
 
 ### 3.5 发版前签名完整性、RFC 3161 时间戳与溯源对账门禁
 每次正式签署完成后，发版负责人必须在发布至 GitHub Releases 前执行以下 **4 步强制验收命令**（任一状态不为 `Valid` 或缺失计数器签名时间戳，严禁发版）：
