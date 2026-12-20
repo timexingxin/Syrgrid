@@ -60,7 +60,12 @@ Syrgrid (CoreForge Studio) includes or interacts with third-party open-source an
   - `THIRD-PARTY-SOURCES.sha256` — SHA-256 of both archives.
   These archives are produced by `.github/workflows/third-party-sources.yml` from the pinned upstream commits. Upstream repositories: <https://github.com/namazso/PawnIO>, <https://github.com/namazso/PawnIO.Setup>, <https://github.com/namazso/PawnIO.Modules>.
 - **Written offer**: for at least three years after the last Syrgrid Pro release that ships a given PawnIO version, the Syrgrid / CoreForge Studio Authors will provide the complete corresponding source code of that PawnIO driver and those PawnIO.Modules on request, for no more than the cost of physically performing the transfer. Requests can be made by opening an issue in the Syrgrid GitHub repository.
-- **Usage & Distribution Boundary**: Syrgrid Pro embeds the official unmodified signed `PawnIO_setup.exe` inside `CoreForge.Host.exe` and runs it as a separate, independent program (not statically or dynamically linked into Syrgrid); Syrgrid communicates with the installed PawnIO driver only through its device IO control interface. It also embeds the unmodified signed `IntelMSR.bin` module (`0.2.12`). Both are verified via pinned SHA-256 and `WinVerifyTrust` prior to use. Syrgrid Lite does NOT include, install, or load PawnIO.
+- **Usage & Distribution Boundary**:
+  - **Installer**: the official unmodified signed `PawnIO_setup.exe` is embedded both in `CoreForge.Host.exe` (via `CoreForge.Engine.dll`) and in the installer `Syrgrid-Setup-win-x64.exe`, and is always run as a separate, independent program. It is not statically or dynamically linked into Syrgrid.
+  - **Runtime**: `CoreForge.HardwareWorker.exe` (and `LibreHardwareMonitorLib` inside it) loads the `PawnIOLib.dll` installed on the user's machine by PawnIO (LGPL-2.1-or-later) dynamically via `NativeLibrary.TryLoad`. `PawnIOLib.dll` talks to the PawnIO kernel driver only through the driver's device IO control (IOCTL) interface. Syrgrid does not redistribute `PawnIOLib.dll`.
+  - **Modules**: Syrgrid loads only official, unmodified, signed LGPL-2.1 PawnIO modules: `IntelMSR.bin` (`0.2.12`) and the official modules embedded in `LibreHardwareMonitorLib`. It does not load any closed-source or custom Pawn modules.
+  - **Verification**: `PawnIO_setup.exe` and `IntelMSR.bin` are checked against pinned SHA-256 and with `WinVerifyTrust` before use.
+  - Syrgrid Lite does NOT include, install, or load PawnIO.
 
 ### Intel PresentMon (Optional External Benchmark Collector — User-Installed or `engines/`)
 - **Copyright**: Copyright (c) Intel Corporation

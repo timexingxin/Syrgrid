@@ -229,6 +229,8 @@ jobs:
 
   release-key-fingerprint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -252,7 +254,7 @@ jobs:
           for f in README.md README.en.md SECURITY-AND-TRUST.md SECURITY-AND-TRUST.en.md; do
             grep -q "$fp" "$f" || { echo "$f does not publish the embedded key fingerprint $fp"; exit 1; }
           done
-          code=$(curl -sS -o website-key.txt -w '%{http_code}' "$WEBSITE_KEY_URL") || true
+          code=$(curl -sSL --max-time 15 -o website-key.txt -w '%{http_code}' "$WEBSITE_KEY_URL") || true
           if [ "$code" = "200" ]; then
             grep -q "$fp" website-key.txt || { echo "Website publishes a different release key fingerprint:"; cat website-key.txt; exit 1; }
             echo "Website fingerprint matches."
