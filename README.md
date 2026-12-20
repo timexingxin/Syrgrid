@@ -95,7 +95,7 @@
 # 纯内存只读审计（被检文件不落盘、不执行、零 Assembly.Load）：
 # 核对 SHA256SUMS 与 ES256 签名清单（缺少 release-manifest.syrgm1 即判失败）、拦截路径穿越，
 # 解析 Lite 包内全部顶层 PE、Bundle 条目、未加密嵌入式资源与 P/Invoke / 导入表，
-# 验证 0 内核/EFI 驱动（Subsystem=NATIVE / ntoskrnl）、0 未授权内嵌 PE、0 清单所列内存注入或驱动安装 API。
+# 验证 0 内核/EFI 驱动（Subsystem=NATIVE/EFI / ntoskrnl）、0 未授权内嵌 PE、0 清单所列内存注入或驱动安装 API。
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 ```
 

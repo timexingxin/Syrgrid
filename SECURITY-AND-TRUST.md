@@ -12,7 +12,7 @@
 
 | 安全维度 | Syrgrid Lite（零内核驱动大众版） | Syrgrid Pro（硬件极客完整版） |
 |---|---|---|
-| 主程序与清单权限 | `SyrgridLite.exe`，`asInvoker`（标准用户直接启动，零 UAC 开箱弹窗；仅在您主动应用写入 HKLM / BCD / 系统服务等需要系统级权限的优化项时，按需弹出 Windows UAC 请求管理员权限） | `CoreForge.Host.exe`，`requireAdministrator` |
+| 主程序与清单权限 | `SyrgridLite.exe`，`asInvoker`（标准用户直接启动，零 UAC 开箱弹窗；仅在您主动应用写入 HKLM / BCD 等需要系统级权限的优化项时，按需弹出 Windows UAC 请求管理员权限） | `CoreForge.Host.exe`，`requireAdministrator` |
 | Ring-0 内核驱动 | **零内核驱动**：不附带、不安装、不加载 `PawnIO`、`WinRing0` 或任何第三方驱动 | 仅使用开源官方签名的 **PawnIO**（绝不含 WinRing0） |
 | 特权硬件子进程 | **无**（物理不构建、不打包 `worker\CoreForge.HardwareWorker.exe`） | 独立可随时启停的 `worker\CoreForge.HardwareWorker.exe` |
 | 硬件底层写入接口 | **无**（无 SMU / MSR / SMN / BIOS / 显卡超频 / 电压 / 频率 / 内存时序写入能力；`gpu.oc.*` 全系 RPC 与含硬件超频子域的快照回滚均在服务端硬拦截） | AMD RSMU / `AMD_ACPI` 原子事务 + Intel 13 个白名单 MSR + 系统签名 NVIDIA `nvapi64.dll` / `nvml.dll` 原生显卡超频与温控（零 `RTCore64.sys`） |

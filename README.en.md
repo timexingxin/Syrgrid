@@ -95,7 +95,7 @@ On modern heterogeneous CPUs (AMD single/dual-CCD 3D V-Cache and Intel 12th–15
 # Pure in-memory read-only audit (audited files are never written to disk, executed, or loaded via Assembly.Load):
 # Verifies SHA256SUMS and the ES256 signed manifest (a missing release-manifest.syrgm1 fails), rejects path traversal,
 # and inspects every top-level PE, .NET Single-File Bundle entry, unencrypted ManifestResource payload, and P/Invoke / import table,
-# checking for 0 kernel/EFI drivers (Subsystem=NATIVE / ntoskrnl), 0 unexpected embedded PEs, and 0 listed injection / driver-install APIs.
+# checking for 0 kernel/EFI drivers (Subsystem=NATIVE/EFI / ntoskrnl), 0 unexpected embedded PEs, and 0 listed injection / driver-install APIs.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 ```
 

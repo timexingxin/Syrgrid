@@ -128,6 +128,8 @@ jobs:
     # Runs the verifier end-to-end against the real assets of the latest GitHub Release,
     # under both PowerShell 7 and Windows PowerShell 5.1, so a verifier change that breaks on real packages fails CI.
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -154,11 +156,69 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir release-artifacts
           if ($LASTEXITCODE -ne 0) { throw "Verify-SyrgridTrust.ps1 failed under Windows PowerShell 5.1 (exit $LASTEXITCODE)" }
 
-      - name: Negative test - missing signed manifest must fail
+      - name: Negative test - missing signed manifest must fail closed
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path no-manifest | Out-Null
           Copy-Item release-artifacts\* no-manifest\ -Exclude release-manifest.syrgm1
-          pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/Verify-SyrgridTrust.ps1 -ArtifactsDir no-manifest -JsonOutput | Out-Null
-          if ($LASTEXITCODE -eq 0) { throw "Verifier passed without release-manifest.syrgm1; expected fail-closed." }
-          Write-Host "Missing-manifest negative test PASSED (verifier failed closed as expected)."
+          $json = pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/Verify-SyrgridTrust.ps1 -ArtifactsDir no-manifest -JsonOutput
+          $exit = $LASTEXITCODE
+          $report = ($json -join "`n") | ConvertFrom-Json
+          if ($exit -eq 0 -or $report.overallPassed) { throw "Verifier passed without release-manifest.syrgm1; expected fail-closed." }
+          if ($report.artifactsCheck.signedManifestVerified -ne $false) { throw "signedManifestVerified should be false, got '$($report.artifactsCheck.signedManifestVerified)'." }
+          if (-not (@($report.failures) | Where-Object { $_ -match 'release-manifest\.syrgm1 is missing' })) { throw "Expected a 'release-manifest.syrgm1 is missing' failure, got: $(@($report.failures) -join ' | ')" }
+          Write-Host "Missing-manifest negative test PASSED."
+
+      - name: Negative tests - tampered or forged signature on an exempted WPF DLL must fail
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+          function U32([byte[]]$b, [int]$o) { [BitConverter]::ToUInt32($b, $o) }
+          $liteZip = Join-Path $PWD 'release-artifacts/SyrgridLite-Portable-win-x64.zip'
+          foreach ($case in @('tampered-code', 'forged-cert-directory')) {
+            $dir = Join-Path $PWD "neg-$case"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $zipPath = Join-Path $dir 'SyrgridLite-Portable-win-x64.zip'
+            Copy-Item $liteZip $zipPath
+            $zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Update')
+            try {
+              $entry = $zip.GetEntry('PenImc_cor3.dll')
+              $s = $entry.Open(); $ms = New-Object System.IO.MemoryStream; $s.CopyTo($ms); $s.Dispose()
+              $b = $ms.ToArray()
+              $peOff = [int](U32 $b 0x3C)
+              $optOff = $peOff + 24
+              $optSize = [BitConverter]::ToUInt16($b, $peOff + 20)
+              $ddOff = $optOff + $(if ([BitConverter]::ToUInt16($b, $optOff) -eq 0x20B) { 0x70 } else { 0x60 })
+              $certDir = $ddOff + 32
+              if ($case -eq 'tampered-code') {
+                # Flip one byte inside the first section; the genuine Microsoft signature no longer matches the image digest
+                $firstSectionRaw = [int](U32 $b ($optOff + $optSize + 20))
+                $b[$firstSectionRaw + 100] = $b[$firstSectionRaw + 100] -bxor 0xFF
+              } else {
+                # Drop the real signature and point DataDirectory[4] at 8 bytes of junk (non-zero size, no valid PKCS#7)
+                $certOff = [int](U32 $b $certDir)
+                $nb = New-Object byte[] ($certOff + 8)
+                [Array]::Copy($b, $nb, $certOff)
+                for ($i = 0; $i -lt 8; $i++) { $nb[$certOff + $i] = 0x41 }
+                [Array]::Copy([BitConverter]::GetBytes([uint32]8), 0, $nb, $certDir + 4, 4)
+                $b = $nb
+              }
+              $entry.Delete()
+              $ne = $zip.CreateEntry('PenImc_cor3.dll')
+              $w = $ne.Open(); $w.Write($b, 0, $b.Length); $w.Dispose()
+            } finally { $zip.Dispose() }
+            $hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            Set-Content -Path (Join-Path $dir 'SHA256SUMS.txt') -Value "$hash  SyrgridLite-Portable-win-x64.zip" -Encoding ascii
+            foreach ($shell in @('pwsh', 'powershell.exe')) {
+              $json = & $shell -NoProfile -ExecutionPolicy Bypass -File ./tools/Verify-SyrgridTrust.ps1 -ArtifactsDir $dir -AllowMissingSignedManifest -JsonOutput
+              $exit = $LASTEXITCODE
+              $report = ($json -join "`n") | ConvertFrom-Json
+              if ($exit -eq 0 -or $report.overallPassed) { throw "[$case/$shell] verifier passed a $case PenImc_cor3.dll; expected failure." }
+              if (-not (@($report.failures) | Where-Object { $_ -match "Forbidden API 'SetWindowsHookExW' imported by top-level Lite ZIP PE 'PenImc_cor3\.dll'" })) {
+                throw "[$case/$shell] expected a SetWindowsHookExW violation for PenImc_cor3.dll, got: $(@($report.failures) -join ' | ')"
+              }
+              Write-Host "[$case/$shell] negative test PASSED."
+            }
+          }
