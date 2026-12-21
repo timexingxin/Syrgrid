@@ -3,8 +3,15 @@
     Standalone, MIT-licensed, strictly read-only release artifact, content-level PE/metadata zero-driver, host hygiene, and PresentMon A-B-A benchmark integrity verifier for Syrgrid (CoreForge Studio).
 
 .DESCRIPTION
-    Performs strictly read-only, zero-disk-write, zero-Assembly.Load verification checks.
+    Performs strictly read-only verification checks. Audited release files are parsed as bytes in memory:
+    they are never extracted to disk, executed, or loaded into the CLR (zero Assembly.Load).
+    Note: the embedded C# auditor below is compiled with Add-Type. On Windows PowerShell 5.1 the C# compiler
+    writes its own temporary build files under %TEMP%; PowerShell 7+ compiles it in memory.
     Compatible with Windows PowerShell 5.1 (.NET Framework 4.8) and PowerShell 7+ (.NET 8+).
+
+    Scope limits (static analysis): encrypted or packed payloads (for example an encrypted embedded WebUI pack)
+    cannot be inspected and are listed as opaque resources; runtime dynamic loading (LoadLibrary/GetProcAddress,
+    NativeLibrary.Load, launching external tools) is invisible to a static audit. Pair with ProcMon for runtime checks.
 
     Checks performed:
       1. Release Artifact & SHA256SUMS.txt Integrity (with strict path-traversal rejection),
@@ -27,13 +34,18 @@
 
 .PARAMETER JsonOutput
     Emits a structured machine-readable JSON verification report to stdout instead of console text.
+
+.PARAMETER AllowMissingSignedManifest
+    Only for releases published before v1.8.8, which shipped without release-manifest.syrgm1.
+    By default a missing signed manifest fails verification, so deleting the manifest cannot skip the signature check.
 #>
 [CmdletBinding()]
 param(
     [string]$ArtifactsDir = "artifacts",
     [string]$BenchmarkProofJson = "",
     [string[]]$CsvPaths = @(),
-    [switch]$JsonOutput
+    [switch]$JsonOutput,
+    [switch]$AllowMissingSignedManifest
 )
 
 Set-StrictMode -Version Latest
@@ -58,6 +70,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 namespace SyrgridTrustAudit
@@ -69,6 +83,7 @@ namespace SyrgridTrustAudit
         public bool IsPe;
         public ushort PeSubsystem;
         public string Sha256;
+        public string HeadHex;
         public string[] NativeImportDlls;
         public bool HasKernelDriverImports;
         public string ParseError;
@@ -132,6 +147,29 @@ namespace SyrgridTrustAudit
             public uint VirtualAddress;
             public uint SizeOfRawData;
             public uint PointerToRawData;
+        }
+
+        // Inflates a bundle entry without letting the output grow past the size the bundle header declares
+        // (a crafted entry could otherwise expand far beyond its declared size and exhaust memory).
+        private static byte[] InflateBounded(byte[] src, int offset, int count, long expectedSize)
+        {
+            if (expectedSize < 0 || expectedSize > int.MaxValue) throw new InvalidDataException("Declared bundle entry size out of range");
+            using (var cmp = new MemoryStream(src, offset, count, false))
+            using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
+            using (var outMs = new MemoryStream((int)expectedSize))
+            {
+                var buf = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = def.Read(buf, 0, buf.Length)) > 0)
+                {
+                    total += read;
+                    if (total > expectedSize) throw new InvalidDataException("Compressed bundle entry inflates beyond its declared size (fail-closed)");
+                    outMs.Write(buf, 0, read);
+                }
+                if (total != expectedSize) throw new InvalidDataException("Compressed bundle entry inflated size differs from its declared size (fail-closed)");
+                return outMs.ToArray();
+            }
         }
 
         private static string ComputeSha256Hex(byte[] data, int offset, int count)
@@ -602,6 +640,7 @@ namespace SyrgridTrustAudit
                     IsPe = false,
                     PeSubsystem = 0,
                     Sha256 = "",
+                    HeadHex = "",
                     NativeImportDlls = new string[0],
                     HasKernelDriverImports = false
                 };
@@ -619,6 +658,9 @@ namespace SyrgridTrustAudit
                             if (inspectResources && len > 0)
                             {
                                 info.Sha256 = ComputeSha256Hex(data, contentStart, (int)len);
+                                var head = new StringBuilder(8);
+                                for (int h = 0; h < 4 && h < (int)len; h++) head.Append(data[contentStart + h].ToString("x2"));
+                                info.HeadHex = head.ToString();
                                 if (len >= 64 && data[contentStart] == 0x4D && data[contentStart + 1] == 0x5A)
                                 {
                                     byte[] sub = new byte[len];
@@ -696,6 +738,8 @@ namespace SyrgridTrustAudit
             string pinLower = string.IsNullOrEmpty(expectedWorkerPinHex) ? "" : expectedWorkerPinHex.Trim().ToLowerInvariant();
             string pinUpper = string.IsNullOrEmpty(expectedWorkerPinHex) ? "" : expectedWorkerPinHex.Trim().ToUpperInvariant();
 
+            try
+            {
             using (var ms = new MemoryStream(exeBytes, false))
             using (var br = new BinaryReader(ms, Encoding.UTF8, true))
             {
@@ -746,13 +790,7 @@ namespace SyrgridTrustAudit
                             {
                                 if (offset + compressedSize <= exeBytes.Length)
                                 {
-                                    using (var cmp = new MemoryStream(exeBytes, (int)offset, (int)compressedSize, false))
-                                    using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
-                                    using (var outMs = new MemoryStream((int)size))
-                                    {
-                                        def.CopyTo(outMs);
-                                        raw = outMs.ToArray();
-                                    }
+                                    raw = InflateBounded(exeBytes, (int)offset, (int)compressedSize, size);
                                 }
                                 else
                                 {
@@ -792,6 +830,12 @@ namespace SyrgridTrustAudit
                     entries.Add(entryInfo);
                 }
             }
+            }
+            catch (Exception ex)
+            {
+                // A truncated or malformed bundle header is reported as a structured failure instead of aborting the whole run
+                res.Error = "Malformed single-file bundle header or manifest (fail-closed): " + ex.Message;
+            }
 
             res.Entries = entries.ToArray();
             return res;
@@ -806,6 +850,8 @@ namespace SyrgridTrustAudit
             if (bundleOffset <= 0 || bundleOffset >= exeBytes.Length - 20) return null;
 
             var candidateAsms = new List<byte[]>();
+            try
+            {
             using (var ms = new MemoryStream(exeBytes, false))
             using (var br = new BinaryReader(ms, Encoding.UTF8, true))
             {
@@ -836,13 +882,7 @@ namespace SyrgridTrustAudit
                     if (compressedSize > 0)
                     {
                         if (offset + compressedSize > exeBytes.Length) continue;
-                        using (var cmp = new MemoryStream(exeBytes, (int)offset, (int)compressedSize, false))
-                        using (var def = new DeflateStream(cmp, CompressionMode.Decompress))
-                        using (var outMs = new MemoryStream((int)size))
-                        {
-                            def.CopyTo(outMs);
-                            asmBytes = outMs.ToArray();
-                        }
+                        asmBytes = InflateBounded(exeBytes, (int)offset, (int)compressedSize, size);
                     }
                     else
                     {
@@ -853,10 +893,18 @@ namespace SyrgridTrustAudit
                     if (asmBytes != null) candidateAsms.Add(asmBytes);
                 }
             }
+            }
+            catch (Exception)
+            {
+                // Malformed bundle: caller treats a null result as a fail-closed "payload missing" failure
+                return null;
+            }
 
             foreach (var asmBytes in candidateAsms)
             {
-                byte[] found = TryExtractManagedResource(asmBytes, resourceNameSuffix);
+                byte[] found = null;
+                try { found = TryExtractManagedResource(asmBytes, resourceNameSuffix); }
+                catch (Exception) { found = null; }
                 if (found != null) return found;
             }
             return null;
@@ -1025,11 +1073,344 @@ namespace SyrgridTrustAudit
             return null;
         }
     }
+
+    public sealed class AuthenticodeResult
+    {
+        public bool HasCertificateTable;
+        public bool DigestMatches;
+        public bool SignatureValid;
+        public bool ChainsToPinnedMicrosoftRoot;
+        public bool HasCodeSigningEku;
+        public bool SignerIsMicrosoft;
+        public string DigestAlgorithm;
+        public string SignerSubject;
+        public string RootThumbprint;
+        public string Error;
+
+        public bool IsMicrosoftSigned
+        {
+            get
+            {
+                return Error == null && HasCertificateTable && DigestMatches && SignatureValid &&
+                       ChainsToPinnedMicrosoftRoot && HasCodeSigningEku && SignerIsMicrosoft;
+            }
+        }
+    }
+
+    // Pure in-memory Authenticode verification of a PE image: recomputes the PE image digest, checks it against the
+    // SpcIndirectDataContent in the embedded PKCS#7 SignedData, verifies the signer's signature, and builds the
+    // certificate chain to one of two pinned Microsoft root CAs that are embedded below (no Windows trust store,
+    // no disk writes, works the same on Windows PowerShell 5.1 and PowerShell 7 on any OS).
+    // Revocation is not checked (offline), and certificate expiry is ignored because signed binaries stay valid
+    // after their signing certificate expires (Authenticode timestamps).
+    public static class AuthenticodeVerifier
+    {
+        // Microsoft Root Certificate Authority 2011 (SHA-1 thumbprint 8F43288AD272F3103B6FB1428485EA3014C0BCFE)
+        private const string MicrosoftRoot2011B64 = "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";
+        // Microsoft Root Certificate Authority 2010 (SHA-1 thumbprint 3B1EFD3A66EA28B16697394703A72CA340A05BD5)
+        private const string MicrosoftRoot2010B64 = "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";
+
+        private static readonly string[] PinnedRootThumbprints = new string[]
+        {
+            "8F43288AD272F3103B6FB1428485EA3014C0BCFE",
+            "3B1EFD3A66EA28B16697394703A72CA340A05BD5"
+        };
+
+        private const string SpcIndirectDataOid = "1.3.6.1.4.1.311.2.1.4";
+        private const string SpcPeImageDataOid = "1.3.6.1.4.1.311.2.1.15";
+        private const string CodeSigningEkuOid = "1.3.6.1.5.5.7.3.3";
+
+        private static uint U32(byte[] b, int off)
+        {
+            if (off < 0 || off + 4 > b.Length) throw new InvalidDataException("Read beyond end of PE image");
+            return (uint)(b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24));
+        }
+
+        private static ushort U16(byte[] b, int off)
+        {
+            if (off < 0 || off + 2 > b.Length) throw new InvalidDataException("Read beyond end of PE image");
+            return (ushort)(b[off] | (b[off + 1] << 8));
+        }
+
+        // Reads a DER tag + definite length at pos; returns the content start, and outputs the content length.
+        private static int ReadDerHeader(byte[] b, int pos, int end, out int contentLength)
+        {
+            contentLength = -1;
+            if (pos + 2 > end) throw new InvalidDataException("Truncated DER header");
+            int p = pos + 1;
+            int first = b[p++];
+            if (first < 0x80)
+            {
+                contentLength = first;
+            }
+            else
+            {
+                int n = first & 0x7F;
+                if (n == 0 || n > 4 || p + n > end) throw new InvalidDataException("Unsupported DER length");
+                int len = 0;
+                for (int i = 0; i < n; i++) len = (len << 8) + b[p++];
+                if (len < 0) throw new InvalidDataException("Negative DER length");
+                contentLength = len;
+            }
+            if (p + contentLength > end) throw new InvalidDataException("DER length exceeds buffer");
+            return p;
+        }
+
+        private static string DecodeOid(byte[] b, int start, int len)
+        {
+            var sb = new StringBuilder();
+            long value = 0;
+            bool firstDone = false;
+            for (int i = start; i < start + len; i++)
+            {
+                value = (value << 7) + (b[i] & 0x7F);
+                if ((b[i] & 0x80) == 0)
+                {
+                    if (!firstDone)
+                    {
+                        long f = value < 80 ? value / 40 : 2;
+                        sb.Append(f).Append('.').Append(value - f * 40);
+                        firstDone = true;
+                    }
+                    else
+                    {
+                        sb.Append('.').Append(value);
+                    }
+                    value = 0;
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static HashAlgorithm CreateHash(string oid, out string name)
+        {
+            switch (oid)
+            {
+                case "1.3.14.3.2.26": name = "SHA1"; return SHA1.Create();
+                case "2.16.840.1.101.3.4.2.1": name = "SHA256"; return SHA256.Create();
+                case "2.16.840.1.101.3.4.2.2": name = "SHA384"; return SHA384.Create();
+                case "2.16.840.1.101.3.4.2.3": name = "SHA512"; return SHA512.Create();
+                default: name = oid; return null;
+            }
+        }
+
+        // The byte[] constructor is marked obsolete on .NET 9+ but X509CertificateLoader does not exist on .NET Framework;
+        // creating the instance via Activator works on both runtimes without an obsolete-API compile warning.
+        private static X509Certificate2 LoadCertificate(string base64)
+        {
+            return (X509Certificate2)Activator.CreateInstance(typeof(X509Certificate2), new object[] { Convert.FromBase64String(base64) });
+        }
+
+        public static AuthenticodeResult Verify(byte[] pe)
+        {
+            var r = new AuthenticodeResult { DigestAlgorithm = "", SignerSubject = "", RootThumbprint = "" };
+            try
+            {
+                if (pe == null || pe.Length < 64 || pe[0] != 0x4D || pe[1] != 0x5A) { r.Error = "Not a PE image"; return r; }
+                int peOff = (int)U32(pe, 0x3C);
+                if (peOff < 0 || peOff > pe.Length - 24 || U32(pe, peOff) != 0x00004550u) { r.Error = "Invalid PE signature"; return r; }
+                ushort optSize = U16(pe, peOff + 20);
+                int optOff = peOff + 24;
+                ushort magic = U16(pe, optOff);
+                if (magic != 0x10B && magic != 0x20B) { r.Error = "Unknown PE optional header magic"; return r; }
+                int ddOff = optOff + (magic == 0x20B ? 0x70 : 0x60);
+                uint numDd = U32(pe, ddOff - 4);
+                int checksumOff = optOff + 64;
+                int certDirOff = ddOff + 4 * 8;
+                if (numDd < 5 || certDirOff + 8 > optOff + optSize) { r.Error = "No certificate table directory"; return r; }
+
+                uint certOffU = U32(pe, certDirOff);
+                uint certSizeU = U32(pe, certDirOff + 4);
+                if (certOffU == 0 || certSizeU < 8) { r.Error = "No Authenticode certificate table"; return r; }
+                if ((long)certOffU + certSizeU > pe.Length || certOffU < (uint)(optOff + optSize))
+                {
+                    r.Error = "Certificate table lies outside the PE image";
+                    return r;
+                }
+                r.HasCertificateTable = true;
+                int certOff = (int)certOffU;
+                int certSize = (int)certSizeU;
+
+                uint winCertLen = U32(pe, certOff);
+                ushort revision = U16(pe, certOff + 4);
+                ushort certType = U16(pe, certOff + 6);
+                if (certType != 0x0002 || (revision != 0x0200 && revision != 0x0100) || winCertLen < 8 || winCertLen > (uint)certSize)
+                {
+                    r.Error = "Certificate table entry is not a PKCS#7 SignedData WIN_CERTIFICATE";
+                    return r;
+                }
+                int pkcsStart = certOff + 8;
+                int pkcsEnd = certOff + (int)winCertLen;
+                if (pe[pkcsStart] != 0x30) { r.Error = "PKCS#7 blob is not a DER SEQUENCE"; return r; }
+                int outerLen;
+                int outerContent = ReadDerHeader(pe, pkcsStart, pkcsEnd, out outerLen);
+                int pkcsLen = (outerContent - pkcsStart) + outerLen; // trim WIN_CERTIFICATE padding
+                var pkcs7 = new byte[pkcsLen];
+                Buffer.BlockCopy(pe, pkcsStart, pkcs7, 0, pkcsLen);
+
+                var cms = new SignedCms();
+                cms.Decode(pkcs7);
+                if (cms.ContentInfo.ContentType.Value != SpcIndirectDataOid) { r.Error = "Signed content is not SpcIndirectDataContent"; return r; }
+
+                // SpcIndirectDataContent ::= SEQUENCE { data SpcAttributeTypeAndOptionalValue, messageDigest DigestInfo }
+                // Runtimes differ in whether ContentInfo.Content keeps the outer SEQUENCE header, so both layouts are
+                // tried and the data element must carry the SPC_PE_IMAGE_DATA type OID.
+                byte[] content = cms.ContentInfo.Content;
+                int cEnd = content.Length;
+                int cStart = 0;
+                int len;
+                if (cEnd > 2 && content[0] == 0x04) { cStart = ReadDerHeader(content, 0, cEnd, out len); cEnd = cStart + len; }
+                string digestOid = null;
+                byte[] expectedDigest = null;
+                for (int layout = 0; layout < 2 && expectedDigest == null; layout++)
+                {
+                    try
+                    {
+                        int seqStart = cStart, seqEnd = cEnd;
+                        if (layout == 0)
+                        {
+                            if (content[cStart] != 0x30) continue;
+                            seqStart = ReadDerHeader(content, cStart, cEnd, out len);
+                            seqEnd = seqStart + len;
+                            if (seqEnd != cEnd) continue;
+                        }
+                        if (content[seqStart] != 0x30) continue;
+                        int dataStart = ReadDerHeader(content, seqStart, seqEnd, out len);      // SpcAttributeTypeAndOptionalValue
+                        int dataEnd = dataStart + len;
+                        if (content[dataStart] != 0x06) continue;
+                        int tLen;
+                        int tStart = ReadDerHeader(content, dataStart, dataEnd, out tLen);
+                        if (DecodeOid(content, tStart, tLen) != SpcPeImageDataOid) continue;
+                        if (content[dataEnd] != 0x30) continue;
+                        int diStart = ReadDerHeader(content, dataEnd, seqEnd, out len);          // DigestInfo
+                        int diEnd = diStart + len;
+                        if (content[diStart] != 0x30) continue;
+                        int algStart = ReadDerHeader(content, diStart, diEnd, out len);          // AlgorithmIdentifier
+                        int algEnd = algStart + len;
+                        if (content[algStart] != 0x06) continue;
+                        int oidLen;
+                        int oidStart = ReadDerHeader(content, algStart, algEnd, out oidLen);
+                        if (content[algEnd] != 0x04) continue;
+                        int dLen;
+                        int dStart = ReadDerHeader(content, algEnd, diEnd, out dLen);
+                        digestOid = DecodeOid(content, oidStart, oidLen);
+                        expectedDigest = new byte[dLen];
+                        Buffer.BlockCopy(content, dStart, expectedDigest, 0, dLen);
+                    }
+                    catch (InvalidDataException)
+                    {
+                        // try the other layout
+                    }
+                }
+                if (expectedDigest == null) { r.Error = "Malformed SpcIndirectDataContent"; return r; }
+
+                // Authenticode PE image hash: whole file except the CheckSum field, the certificate-table directory
+                // entry, and the certificate table itself.
+                string algName;
+                using (HashAlgorithm h = CreateHash(digestOid, out algName))
+                {
+                    r.DigestAlgorithm = algName;
+                    if (h == null) { r.Error = "Unsupported Authenticode digest algorithm " + algName; return r; }
+                    h.TransformBlock(pe, 0, checksumOff, null, 0);
+                    h.TransformBlock(pe, checksumOff + 4, certDirOff - (checksumOff + 4), null, 0);
+                    h.TransformBlock(pe, certDirOff + 8, certOff - (certDirOff + 8), null, 0);
+                    int tail = certOff + certSize;
+                    h.TransformFinalBlock(pe, tail, pe.Length - tail);
+                    byte[] actual = h.Hash;
+                    bool same = actual.Length == expectedDigest.Length;
+                    for (int i = 0; same && i < actual.Length; i++) same = actual[i] == expectedDigest[i];
+                    r.DigestMatches = same;
+                }
+
+                // Signer signature over the signed attributes (and the content's messageDigest attribute)
+                if (cms.SignerInfos.Count < 1) { r.Error = "No SignerInfo"; return r; }
+                try
+                {
+                    cms.SignerInfos[0].CheckSignature(true);
+                    r.SignatureValid = true;
+                }
+                catch (CryptographicException ex)
+                {
+                    r.SignatureValid = false;
+                    r.Error = "Signer signature invalid: " + ex.Message;
+                    return r;
+                }
+
+                X509Certificate2 signer = cms.SignerInfos[0].Certificate;
+                if (signer == null) { r.Error = "Signer certificate not present"; return r; }
+                r.SignerSubject = signer.Subject;
+                // One RDN per line (Format(true)), so a comma inside another attribute value cannot fake an O= match
+                foreach (string rdn in signer.SubjectName.Format(true).Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (string.Equals(rdn.Trim(), "O=Microsoft Corporation", StringComparison.Ordinal)) r.SignerIsMicrosoft = true;
+                }
+                foreach (X509Extension ext in signer.Extensions)
+                {
+                    var eku = ext as X509EnhancedKeyUsageExtension;
+                    if (eku == null) continue;
+                    foreach (Oid o in eku.EnhancedKeyUsages)
+                    {
+                        if (o.Value == CodeSigningEkuOid) r.HasCodeSigningEku = true;
+                    }
+                }
+
+                using (var chain = new X509Chain())
+                {
+                    chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                    chain.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority |
+                                                          X509VerificationFlags.IgnoreNotTimeValid |
+                                                          X509VerificationFlags.IgnoreCtlNotTimeValid;
+                    foreach (X509Certificate2 c in cms.Certificates) chain.ChainPolicy.ExtraStore.Add(c);
+                    chain.ChainPolicy.ExtraStore.Add(LoadCertificate(MicrosoftRoot2011B64));
+                    chain.ChainPolicy.ExtraStore.Add(LoadCertificate(MicrosoftRoot2010B64));
+                    chain.Build(signer);
+
+                    int n = chain.ChainElements.Count;
+                    if (n < 2) { r.Error = "Certificate chain too short"; return r; }
+                    // Every element must be cryptographically sound; only "root not in this machine's trust store",
+                    // expiry, and offline revocation conditions are tolerated (the root itself is pinned below).
+                    X509ChainStatusFlags tolerated = X509ChainStatusFlags.UntrustedRoot | X509ChainStatusFlags.NotTimeValid |
+                                                     X509ChainStatusFlags.NotTimeNested | X509ChainStatusFlags.RevocationStatusUnknown |
+                                                     X509ChainStatusFlags.OfflineRevocation | X509ChainStatusFlags.CtlNotTimeValid;
+                    for (int i = 0; i < n; i++)
+                    {
+                        foreach (X509ChainStatus st in chain.ChainElements[i].ChainElementStatus)
+                        {
+                            if ((st.Status & ~tolerated) != 0)
+                            {
+                                r.Error = "Certificate chain error at '" + chain.ChainElements[i].Certificate.Subject + "': " + st.Status;
+                                return r;
+                            }
+                        }
+                    }
+                    X509Certificate2 root = chain.ChainElements[n - 1].Certificate;
+                    r.RootThumbprint = root.Thumbprint;
+                    bool pinned = false;
+                    foreach (string t in PinnedRootThumbprints)
+                    {
+                        if (string.Equals(t, root.Thumbprint, StringComparison.OrdinalIgnoreCase)) pinned = true;
+                    }
+                    r.ChainsToPinnedMicrosoftRoot = pinned;
+                }
+            }
+            catch (Exception ex)
+            {
+                r.Error = "Authenticode verification error: " + ex.Message;
+            }
+            return r;
+        }
+    }
 }
 '@
 
 if (-not ("SyrgridTrustAudit.StaticPeAuditor" -as [type])) {
-    Add-Type -TypeDefinition $StaticPeAuditorSource -Language CSharp
+    # SignedCms (PKCS#7) and X509Chain are needed for the in-memory Authenticode verifier
+    $AuditorReferences = if ($PSVersionTable.PSEdition -eq "Desktop") {
+        @("System", "System.Security")
+    } else {
+        @("System.Runtime", "System.Collections", "System.IO.Compression", "System.Security.Cryptography", "System.Security.Cryptography.Pkcs", "System.Collections.NonGeneric")
+    }
+    Add-Type -TypeDefinition $StaticPeAuditorSource -Language CSharp -ReferencedAssemblies $AuditorReferences
 }
 
 $Inv = [System.Globalization.CultureInfo]::InvariantCulture
@@ -1047,8 +1428,15 @@ foreach ($api in @(
     "SetWindowsHookEx", "SetWindowsHookExW", "SetWindowsHookExA",
     "CreateService", "CreateServiceW", "CreateServiceA",
     "DeviceIoControl", "NtLoadDriver", "ZwLoadDriver",
-    "NtReadVirtualMemory", "NtWriteVirtualMemory"
+    "NtReadVirtualMemory", "NtWriteVirtualMemory",
+    "ZwReadVirtualMemory", "ZwWriteVirtualMemory",
+    "NtCreateThreadEx", "ZwCreateThreadEx", "RtlCreateUserThread", "NtQueueApcThread",
+    "SetupDiCallClassInstaller", "UpdateDriverForPlugAndPlayDevicesW", "UpdateDriverForPlugAndPlayDevicesA",
+    "DiInstallDriverW", "DiInstallDriverA", "FilterLoad"
 )) { [void]$ForbiddenLiteApis.Add($api) }
+
+# PE subsystems that indicate kernel-mode or firmware code: 1 = NATIVE (kernel driver), 10-13 = EFI application/drivers
+$KernelOrFirmwareSubsystems = @(1, 10, 11, 12, 13)
 
 # Official Microsoft .NET 8 / WPF / WinForms strong-name PublicKeyTokens (verified statically from ECMA-335 Assembly table #Blob)
 $MicrosoftFrameworkPublicKeyTokens = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
@@ -1066,6 +1454,25 @@ $AllowedFrameworkApiMap = @{
     "System.Windows.Forms.Primitives.dll"    = @("SetWindowsHookExW")
     "UIAutomationClientSideProviders.dll"    = @("ReadProcessMemory", "VirtualAllocEx", "WriteProcessMemory")
     "WindowsBase.dll"                        = @("SetWindowsHookExW")
+}
+
+# Microsoft-signed native WPF runtime DLLs shipped next to SyrgridLite.exe (top level of the Lite ZIP).
+# An exemption applies ONLY when the file carries a valid Authenticode signature from Microsoft Corporation.
+$AllowedSignedNativeRuntimeApiMap = @{
+    "D3DCompiler_47_cor3.dll" = @("DeviceIoControl")
+    "PenImc_cor3.dll"         = @("SetWindowsHookExW")
+}
+$AuthenticodeResultCache = @{}
+
+function Get-InMemoryAuthenticodeResult {
+    param([Parameter(Mandatory = $true)][byte[]]$Bytes)
+    # Pure in-memory PE Authenticode check (image digest + PKCS#7 signer signature + chain to a pinned Microsoft root),
+    # implemented in the C# auditor above; it never touches disk and does not depend on Get-AuthenticodeSignature.
+    $key = Get-BytesSha256Hex -Bytes $Bytes
+    if (-not $AuthenticodeResultCache.ContainsKey($key)) {
+        $AuthenticodeResultCache[$key] = [SyrgridTrustAudit.AuthenticodeVerifier]::Verify($Bytes)
+    }
+    return $AuthenticodeResultCache[$key]
 }
 
 function Test-IsExemptMicrosoftFrameworkApi {
@@ -1156,7 +1563,7 @@ function Test-SafeRelativeArtifactPath {
     foreach ($seg in $segments) {
         if ($seg -eq ".." -or $seg -eq "." -or [string]::IsNullOrWhiteSpace($seg)) { return $null }
     }
-    $baseFull = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/') + '\'
+    $baseFull = [System.IO.Path]::GetFullPath($BaseDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
     $candidateFull = [System.IO.Path]::GetFullPath((Join-Path $BaseDir $RelativeName))
     if (-not $candidateFull.StartsWith($baseFull, [System.StringComparison]::OrdinalIgnoreCase)) {
         return $null
@@ -1303,6 +1710,16 @@ function Get-BenchmarkProofCanonicalSeal {
 
 function Get-AuthenticodeReport {
     param([Parameter(Mandatory = $true)][string]$Label, [Parameter(Mandatory = $true)][string]$LiteralPath)
+    if ($null -eq (Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue)) {
+        # Non-Windows PowerShell has no Get-AuthenticodeSignature: report it instead of failing
+        return [ordered]@{
+            target             = $Label
+            status             = "UnavailableOnThisPlatform"
+            isSignedValid      = $false
+            signerSubject      = $null
+            timeStamperSubject = $null
+        }
+    }
     $sig = Get-AuthenticodeSignature -LiteralPath $LiteralPath
     $signer = if ($null -ne $sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { $null }
     $timestamper = if ($null -ne $sig.TimeStamperCertificate) { [string]$sig.TimeStamperCertificate.Subject } else { $null }
@@ -1535,9 +1952,17 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             }
         }
 
-        # Pure in-memory ES256 release-manifest.syrgm1 verification (fail-closed if present)
+        # Pure in-memory ES256 release-manifest.syrgm1 verification (fail-closed; required since v1.8.8)
         $manifestPath = Join-Path $ResolvedArtifactsDir "release-manifest.syrgm1"
-        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            if ($AllowMissingSignedManifest) {
+                $Warnings.Add("release-manifest.syrgm1 is missing; signature check skipped because -AllowMissingSignedManifest was given (only valid for releases before v1.8.8).")
+            } else {
+                $check1Failed = $true
+                $ArtifactsReport.signedManifestVerified = $false
+                $Failures.Add("release-manifest.syrgm1 is missing in '$ResolvedArtifactsDir' (fail-closed). Download it from the same GitHub Release, or pass -AllowMissingSignedManifest for releases before v1.8.8.")
+            }
+        } else {
             $manifestVerified = $false
             try {
                 $embeddedManifestKeys = @{
@@ -1581,24 +2006,25 @@ Zu+Np037emY4ppiEtMrqMhO8fzjP5qjE8FMSCvpttXNnOARxgbrcG4R7qA==
                 if ($spki.Length -ne 91 -or $spki[26] -ne 0x04) {
                     throw "Unexpected P-256 SPKI key encoding."
                 }
-                $cngBlob = New-Object byte[] 72
-                $cngBlob[0] = 0x45; $cngBlob[1] = 0x43; $cngBlob[2] = 0x53; $cngBlob[3] = 0x31
-                $cngBlob[4] = 0x20; $cngBlob[5] = 0x00; $cngBlob[6] = 0x00; $cngBlob[7] = 0x00
-                [Array]::Copy($spki, 27, $cngBlob, 8, 64)
-
-                $cngKey = [System.Security.Cryptography.CngKey]::Import($cngBlob, [System.Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
+                # Cross-platform ES256 verification (.NET Framework 4.7+ for Windows PowerShell 5.1, and .NET 6+ for PowerShell 7):
+                # P-256 public point Q = SPKI bytes 27..58 (X) and 59..90 (Y); signature is 64-byte IEEE P1363 (r || s).
+                $ecParams = New-Object System.Security.Cryptography.ECParameters
+                $ecParams.Curve = [System.Security.Cryptography.ECCurve+NamedCurves]::nistP256
+                $ecPoint = New-Object System.Security.Cryptography.ECPoint
+                $qx = New-Object byte[] 32
+                $qy = New-Object byte[] 32
+                [Array]::Copy($spki, 27, $qx, 0, 32)
+                [Array]::Copy($spki, 59, $qy, 0, 32)
+                $ecPoint.X = $qx
+                $ecPoint.Y = $qy
+                $ecParams.Q = $ecPoint
                 $sigValid = $false
+                $ecdsa = [System.Security.Cryptography.ECDsa]::Create($ecParams)
                 try {
-                    $ecdsa = New-Object System.Security.Cryptography.ECDsaCng($cngKey)
-                    try {
-                        $ecdsa.HashAlgorithm = [System.Security.Cryptography.CngAlgorithm]::Sha256
-                        $signingInput = [System.Text.Encoding]::ASCII.GetBytes("$($mParts[0]).$($mParts[1])")
-                        $sigValid = $ecdsa.VerifyData($signingInput, $sigBytes)
-                    } finally {
-                        $ecdsa.Dispose()
-                    }
+                    $signingInput = [System.Text.Encoding]::ASCII.GetBytes("$($mParts[0]).$($mParts[1])")
+                    $sigValid = $ecdsa.VerifyData($signingInput, $sigBytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
                 } finally {
-                    $cngKey.Dispose()
+                    $ecdsa.Dispose()
                 }
                 if (-not $sigValid) {
                     throw "ES256 signature verification failed."
@@ -1647,9 +2073,12 @@ $LiteAuditReport = [ordered]@{
     bundleEntriesAudited        = 0
     embeddedResourcesAudited    = 0
     allBundlePInvokeAudited     = 0
+    topLevelPeApisAudited       = 0
     zeroKernelDriverProvenance  = $false
-    zeroDiskWritesOrClrLoad     = $true
-    staticAuditScopeNote        = "Audits EVERY PE, bundle entry, embedded resource, and P/Invoke ImplMap (only 4 Microsoft strong-named .NET/WPF runtime DLLs have minimal exact-API exemptions). Static PE analysis does not cover runtime dynamic loading (e.g., GetProcAddress/NativeLibrary.Load); pair with Sysinternals ProcMon/TCPView for dynamic verification."
+    auditedFilesNeverWrittenOrLoaded = $true
+    staticAuditScopeNote        = "Audits the imports and P/Invokes of EVERY top-level ZIP PE and single-file bundle entry, plus every unencrypted embedded resource. Exemptions: 4 Microsoft .NET/WPF runtime assemblies (matched by file name plus the PublicKeyToken declared in their own metadata, which is not cryptographically verified) and 2 native WPF runtime DLLs (only when their embedded Authenticode signature verifies in memory: PE image digest, PKCS#7 signer signature, code-signing EKU, and a chain to a pinned Microsoft Root Certificate Authority 2010/2011; revocation is not checked and certificate expiry is ignored because signatures are timestamped). Encrypted or packed resources are listed under opaqueResources because their contents cannot be inspected. Static analysis does not cover runtime dynamic loading (e.g., GetProcAddress/NativeLibrary.Load) or launched external tools; pair with Sysinternals ProcMon/TCPView for dynamic verification."
+    opaqueResources             = @()
+    exemptionsAuthenticodeVerified = @()
     violations                  = @()
 }
 
@@ -1672,6 +2101,11 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 
             $foundLiteExe = $false
             $foundEngineInBundle = $false
+            $topLevelPInvokeCount = 0
+            $verifiedRuntimeSignatures = New-Object System.Collections.Generic.List[object]
+            $opaqueResources = New-Object System.Collections.Generic.List[object]
+            # Resource formats whose container is understood: .resources (CE CA EF BE), .ico (00 00 01 00), .png (89 50 4E 47)
+            $KnownResourceHeads = @("cecaefbe", "00000100", "89504e47")
             $peAuditedCount = 0
             $bundleEntryCount = 0
             $embResCount = 0
@@ -1708,6 +2142,35 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                     if ($pe.HasKernelDriverImports) {
                         $violations.Add("Content-level PE audit detected kernel-mode driver imports ($($pe.NativeImportDlls -join ', ')) in '$fullName'.")
                     }
+                    if ($pe.Subsystem -ne 1 -and $KernelOrFirmwareSubsystems -contains [int]$pe.Subsystem) {
+                        $violations.Add("Content-level PE audit detected EFI/firmware image (Subsystem=$($pe.Subsystem)) disguised as '$fullName'.")
+                    }
+
+                    # Forbidden-API audit on EVERY top-level PE in the ZIP (not only single-file bundle entries)
+                    $topLevelPInvokeCount++
+                    foreach ($fn in @($pe.PInvokeFunctions) + @($pe.NativeImportFunctions)) {
+                        if (-not $ForbiddenLiteApis.Contains($fn)) { continue }
+                        if ($pe.IsManaged -and (Test-IsExemptMicrosoftFrameworkApi -AssemblyLeafName $leafName -PublicKeyToken $pe.PublicKeyToken -ApiName $fn)) { continue }
+
+                        $nativeAllowed = $false
+                        foreach ($k in $AllowedSignedNativeRuntimeApiMap.Keys) {
+                            if ($k -ieq $leafName -and (@($AllowedSignedNativeRuntimeApiMap[$k]) -icontains $fn)) { $nativeAllowed = $true }
+                        }
+                        $authNote = ""
+                        if ($nativeAllowed) {
+                            # Fail-closed: the exemption needs a fully verified Microsoft Authenticode signature; a merely
+                            # non-empty certificate directory, an unverifiable signature, or any verification error is a violation.
+                            $auth = Get-InMemoryAuthenticodeResult -Bytes $entryBytes
+                            if ($auth.IsMicrosoftSigned) {
+                                if (-not ($verifiedRuntimeSignatures | Where-Object { $_.file -eq $fullName -and $_.api -eq $fn })) {
+                                    $verifiedRuntimeSignatures.Add([ordered]@{ file = $fullName; api = $fn; digestAlgorithm = $auth.DigestAlgorithm; signer = $auth.SignerSubject; pinnedRootThumbprint = $auth.RootThumbprint })
+                                }
+                                continue
+                            }
+                            $authNote = " Authenticode check failed: digestMatches=$($auth.DigestMatches), signatureValid=$($auth.SignatureValid), chainsToPinnedMicrosoftRoot=$($auth.ChainsToPinnedMicrosoftRoot), codeSigningEku=$($auth.HasCodeSigningEku), signer='$($auth.SignerSubject)', error='$($auth.Error)'."
+                        }
+                        $violations.Add("Forbidden API '$fn' imported by top-level Lite ZIP PE '$fullName' (only Microsoft-signed WPF runtime DLLs have exact-API exemptions).$authNote")
+                    }
                     foreach ($r in $pe.EmbeddedResources) {
                         $embResCount++
                         if ($r.IsPe -and -not [string]::IsNullOrEmpty($r.ParseError)) {
@@ -1718,14 +2181,24 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                         }
                         if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
                             $violations.Add("Embedded resource '$($r.Name)' inside '$fullName' contains a Windows kernel driver PE (Subsystem=$($r.PeSubsystem)).")
+                        } elseif ($r.IsPe -and ($KernelOrFirmwareSubsystems -contains [int]$r.PeSubsystem)) {
+                            $violations.Add("Embedded resource '$($r.Name)' inside '$fullName' contains an EFI/firmware PE (Subsystem=$($r.PeSubsystem)).")
                         }
                         if ($r.IsPe -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
                             $violations.Add("Unexpected embedded PE executable '$($r.Name)' (SHA-256 $($r.Sha256)) inside '$fullName' (only official WebView2Setup.exe is permitted).")
+                        }
+                        # Inventory resources the static auditor cannot see into (encrypted/packed blobs) in non-Microsoft assemblies
+                        if (-not $r.IsPe -and $r.ByteLength -ge 65536 -and -not $MicrosoftFrameworkPublicKeyTokens.Contains([string]$pe.PublicKeyToken) -and
+                            -not ($KnownResourceHeads -contains [string]$r.HeadHex)) {
+                            $opaqueResources.Add([ordered]@{ assembly = $fullName; resource = $r.Name; sizeBytes = $r.ByteLength; sha256 = $r.Sha256 })
                         }
                     }
 
                     # Audit .NET Single-File Bundle if present (works on any PE regardless of filename)
                     $bundle = [SyrgridTrustAudit.StaticPeAuditor]::AuditSingleFileBundle($entryBytes, "")
+                    if ($bundle.BundleFound -and -not [string]::IsNullOrWhiteSpace($bundle.Error)) {
+                        $violations.Add("Single-file bundle inside '$fullName' could not be fully parsed: $($bundle.Error)")
+                    }
                     if ($bundle.BundleFound) {
                         if ($bundle.FoundCoreForgeEngine) { $foundEngineInBundle = $true }
                         foreach ($be in $bundle.Entries) {
@@ -1749,6 +2222,9 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                                 }
                                 if ($bPe.HasKernelDriverImports) {
                                     $violations.Add("Content-level bundle audit detected kernel-mode imports ($($bPe.NativeImportDlls -join ', ')) at '$($be.RelativePath)' inside '$fullName'.")
+                                }
+                                if ($bPe.Subsystem -ne 1 -and $KernelOrFirmwareSubsystems -contains [int]$bPe.Subsystem) {
+                                    $violations.Add("Content-level bundle audit detected EFI/firmware image (Subsystem=$($bPe.Subsystem)) at '$($be.RelativePath)' inside '$fullName'.")
                                 }
 
                                 # Audit P/Invoke & Native Imports on EVERY bundled PE regardless of assembly name (prevents rename bypass!)
@@ -1774,6 +2250,13 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
                                     }
                                     if ($r.IsPe -and ($r.PeSubsystem -eq 1 -or $r.HasKernelDriverImports)) {
                                         $violations.Add("Content-level scan detected embedded kernel driver PE in resource '$($r.Name)' inside bundled '$($be.RelativePath)'.")
+                                    } elseif ($r.IsPe -and ($KernelOrFirmwareSubsystems -contains [int]$r.PeSubsystem)) {
+                                        $violations.Add("Content-level scan detected embedded EFI/firmware PE in resource '$($r.Name)' inside bundled '$($be.RelativePath)'.")
+                                    }
+                                    # Inventory resources the static auditor cannot see into (encrypted/packed blobs) in non-Microsoft assemblies
+                                    if (-not $r.IsPe -and $r.ByteLength -ge 65536 -and -not $MicrosoftFrameworkPublicKeyTokens.Contains([string]$bPe.PublicKeyToken) -and
+                                        -not ($KnownResourceHeads -contains [string]$r.HeadHex)) {
+                                        $opaqueResources.Add([ordered]@{ assembly = $be.RelativePath; resource = $r.Name; sizeBytes = $r.ByteLength; sha256 = $r.Sha256 })
                                     }
                                     if ($r.IsPe -and (-not (Test-ConstantTimeHexEquals -Left $r.Sha256 -Right $AllowedWebView2SetupSha256))) {
                                         $violations.Add("Unexpected embedded PE executable in resource '$($r.Name)' (SHA-256 $($r.Sha256)) inside bundled '$($be.RelativePath)' (only official WebView2Setup.exe is permitted).")
@@ -1791,6 +2274,12 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
             $LiteAuditReport.bundleEntriesAudited = $bundleEntryCount
             $LiteAuditReport.embeddedResourcesAudited = $embResCount
             $LiteAuditReport.allBundlePInvokeAudited = $appPInvokeCount
+            $LiteAuditReport.topLevelPeApisAudited = $topLevelPInvokeCount
+            $LiteAuditReport.opaqueResources = $opaqueResources.ToArray()
+            $LiteAuditReport.exemptionsAuthenticodeVerified = $verifiedRuntimeSignatures.ToArray()
+            foreach ($o in $opaqueResources) {
+                $Warnings.Add("Opaque (encrypted/packed) resource not inspectable by static audit: '$($o.resource)' in '$($o.assembly)' ($($o.sizeBytes) bytes, SHA-256 $($o.sha256)).")
+            }
 
             if (-not $foundLiteExe) {
                 $violations.Add("Expected SyrgridLite.exe was not found inside SyrgridLite-Portable-win-x64.zip.")
@@ -1837,8 +2326,10 @@ if ($ShouldRunArtifactChecks -and $null -ne $ResolvedArtifactsDir) {
 $LegacyDriverNames = @("WinRing0_1_2_0", "WinRing0", "RTCore64", "InpOutx64")
 $DetectedDriverServices = New-Object System.Collections.Generic.List[object]
 $HostDriverFailed = $false
+# Windows services only exist on Windows; on other platforms this host check is reported as skipped
+$HostServiceQuerySupported = $null -ne (Get-Command Get-Service -ErrorAction SilentlyContinue)
 
-foreach ($svcName in $LegacyDriverNames) {
+foreach ($svcName in $(if ($HostServiceQuerySupported) { $LegacyDriverNames } else { @() })) {
     $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue
     if ($null -ne $svc) {
         foreach ($s in @($svc)) {
@@ -1871,7 +2362,7 @@ foreach ($svcName in $LegacyDriverNames) {
 }
 
 $HostDriverReport = [ordered]@{
-    status           = if ($HostDriverFailed) { "FAILED" } elseif ($DetectedDriverServices.Count -gt 0) { "WARN_NON_SYRGRID_PATH_PRESENT" } else { "PASSED" }
+    status           = if (-not $HostServiceQuerySupported) { "SKIPPED_NOT_WINDOWS" } elseif ($HostDriverFailed) { "FAILED" } elseif ($DetectedDriverServices.Count -gt 0) { "WARN_NON_SYRGRID_PATH_PRESENT" } else { "PASSED" }
     queriedServices  = $LegacyDriverNames
     detectedServices = $DetectedDriverServices.ToArray()
 }
@@ -2062,7 +2553,7 @@ if ($JsonOutput) {
     Write-Host "========================================================================"
     Write-Host " Syrgrid Static Release, Content-Level PE & Integrity Verifier (Read-Only)"
     Write-Host "========================================================================"
-    Write-Host (" PowerShell : {0} | UTC : {1} | Zero Disk Writes / Zero Assembly.Load" -f $SummaryObject.psVersion, $SummaryObject.verifiedAtUtc)
+    Write-Host (" PowerShell : {0} | UTC : {1} | Audited files are never written to disk or loaded (zero Assembly.Load)" -f $SummaryObject.psVersion, $SummaryObject.verifiedAtUtc)
     Write-Host ""
 
     Write-Host ("[1/4] Release Artifact & SHA256SUMS Integrity : [{0}]" -f $ArtifactsReport.status)
@@ -2091,12 +2582,20 @@ if ($JsonOutput) {
     Write-Host ""
     Write-Host ("[2/4] Syrgrid Lite Content-Level PE/Bundle Audit : [{0}]" -f $LiteAuditReport.status)
     if ($LiteAuditReport.status -eq "PASSED") {
-        Write-Host ("      [PASS] Inspected {0} ZIP entries, {1} bundle entries, {2} PEs, {3} embedded resources, {4} bundled PEs' P/Invokes in memory (zero rename bypass): 0 kernel drivers (Subsystem=NATIVE / ntoskrnl), 0 PawnIO/unexpected embedded PEs, 0 injection/driver-install APIs" -f $LiteAuditReport.entryCount, $LiteAuditReport.bundleEntriesAudited, $LiteAuditReport.peFilesAudited, $LiteAuditReport.embeddedResourcesAudited, $LiteAuditReport.allBundlePInvokeAudited)
+        Write-Host ("      [PASS] Inspected {0} ZIP entries, {1} bundle entries, {2} PEs, {3} embedded resources, imports/P-Invokes of {4} bundled + {5} top-level PEs in memory: 0 kernel/EFI drivers (Subsystem=NATIVE/EFI / ntoskrnl), 0 PawnIO/unexpected embedded PEs, 0 listed injection/driver-install APIs" -f $LiteAuditReport.entryCount, $LiteAuditReport.bundleEntriesAudited, $LiteAuditReport.peFilesAudited, $LiteAuditReport.embeddedResourcesAudited, $LiteAuditReport.allBundlePInvokeAudited, $LiteAuditReport.topLevelPeApisAudited)
+        foreach ($vs in @($LiteAuditReport.exemptionsAuthenticodeVerified)) {
+            Write-Host ("      [PASS] Exempted '{0}' in {1}: Microsoft Authenticode verified in memory ({2}; signer '{3}'; root {4})" -f $vs.api, $vs.file, $vs.digestAlgorithm, $vs.signer, $vs.pinnedRootThumbprint)
+        }
+        if (@($LiteAuditReport.opaqueResources).Count -gt 0) {
+            Write-Host ("      [INFO] {0} encrypted/packed resource(s) could not be inspected (see Warnings); static audit cannot prove their contents." -f @($LiteAuditReport.opaqueResources).Count)
+        }
     }
 
     Write-Host ""
     Write-Host ("[3/4] Host Legacy Driver Service Path Check      : [{0}]" -f $HostDriverReport.status)
-    if ($HostDriverReport.detectedServices.Count -eq 0) {
+    if (-not $HostServiceQuerySupported) {
+        Write-Host "      [SKIP] Windows services cannot be queried on this platform"
+    } elseif ($HostDriverReport.detectedServices.Count -eq 0) {
         Write-Host "      [PASS] 0 legacy vulnerable driver services (WinRing0_1_2_0, RTCore64, InpOutx64) registered on host"
     } else {
         foreach ($ds in @($HostDriverReport.detectedServices)) {
