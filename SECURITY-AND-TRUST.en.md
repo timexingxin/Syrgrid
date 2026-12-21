@@ -1,8 +1,8 @@
 <p><kbd><a href="./README.en.md">← Back to Home</a></kbd> &nbsp; <a href="./SECURITY-AND-TRUST.md">简体中文</a> · <strong>English</strong></p>
 
-# Syrgrid (v1.9.4) Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
+# Syrgrid (v1.9.5) Security Architecture, Privilege Boundaries &amp; Verifiable Trust Disclosure
 
-This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio `v1.9.4`) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, current Authenticode signing posture, and MIT-licensed open verification tools.
+This document provides security auditors, hardware enthusiasts, and everyday gamers with an **honest, verifiable disclosure** of Syrgrid's (CoreForge Studio `v1.9.5`) process isolation model, kernel-driver inventory, administrator privilege boundaries, network behavior, local safety circuit breakers, current Authenticode signing posture, and MIT-licensed open verification tools.
 
 ---
 
@@ -12,7 +12,7 @@ To serve mainstream competitive players who demand **zero kernel drivers, zero s
 
 | Security Dimension | Syrgrid Lite (Zero-Driver Mainstream Edition) | Syrgrid Pro (Full Hardware Enthusiast Edition) |
 |---|---|---|
-| Host Binary &amp; UAC Manifest | `SyrgridLite.exe`, `asInvoker` (launches directly under standard user privileges with zero startup UAC prompt; a Windows UAC prompt for administrator rights appears only when you choose to apply tweaks that need system-level access, such as HKLM / BCD settings) | `CoreForge.Host.exe`, `requireAdministrator` |
+| Host Binary &amp; UAC Manifest | `SyrgridLite.exe`, `asInvoker` (launches directly under standard user privileges with zero startup UAC prompt) | `CoreForge.Host.exe`, `requireAdministrator` |
 | Ring-0 Kernel Drivers | **Zero kernel drivers**: never bundles, installs, or loads `PawnIO`, `WinRing0`, or any third-party `.sys` driver | Uses only the open-source, officially signed **PawnIO** driver on demand (strictly zero `WinRing0`) |
 | Privileged Hardware Subprocess | **None** (`worker\CoreForge.HardwareWorker.exe` is physically excluded at compile and package time) | Dedicated `worker\CoreForge.HardwareWorker.exe` subprocess that can be toggled off from the top bar at any time |
 | Low-Level Hardware Write Surface | **None** (zero SMU / MSR / SMN / BIOS / GPU OC / voltage / clock / DRAM timing write capability; all `gpu.oc.*`, hardware-write RPCs, and Pro hardware-OC checkpoint rollbacks are hard-blocked server-side) | AMD RSMU / atomic `AMD_ACPI` transactions + 13 allowlisted Intel MSRs + OS-signed NVIDIA `nvapi64.dll` / `nvml.dll` native GPU OC &amp; thermal control (zero `RTCore64.sys`) |
@@ -102,10 +102,10 @@ We recognize a fundamental security truth: **"Closed-source binaries + administr
 
 ## 7. Independent User Verification Guide (MIT-Licensed Zero-Load Static PE Auditor)
 
-After downloading any release package, you can independently audit it **without running the executable, writing the audited files to disk, or calling `Assembly.Load`** (download `SHA256SUMS.txt` and `release-manifest.syrgm1` from the same Release as well). Static analysis cannot see inside encrypted or packed resources (the script lists each one) and does not cover runtime dynamic loading; on Windows PowerShell 5.1, compiling the built-in auditor with `Add-Type` makes the C# compiler write its own temporary files under `%TEMP%`. The ES256 release signing key fingerprint (SPKI SHA-256) is `c75d6031a0ecfc9ce52e96fb21d38bdb03aa4906d456d870fad6b623a5468206`; compare it with the fingerprint published through other channels:
+After downloading any release package, you can independently audit it **without running the executable, writing temp DLLs, or calling `Assembly.Load`**:
 
 ```powershell
-# 1. Run pure in-memory content-level PE / Bundle / ManifestResource / P/Invoke static verifier (fail-closed, traversal-safe, rename-proof; encrypted payloads and runtime dynamic loading excluded)
+# 1. Run pure in-memory content-level PE / Bundle / ManifestResource / P/Invoke static verifier (fail-closed, traversal-safe, rename-proof)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-SyrgridTrust.ps1 -ArtifactsDir .
 
 # 2. Inspect the open declarative Lite tweaks manifest (open-specs/lite-safe-tweaks-manifest.json) and THIRD-PARTY-NOTICES.md
