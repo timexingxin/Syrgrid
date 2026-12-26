@@ -1,6 +1,6 @@
 <p><kbd><a href="../README.md">← 返回主页</a></kbd> &nbsp; <strong>简体中文</strong> · <a href="./PUBLIC-VERIFICATION-AND-IP-BOUNDARY.en.md">English</a></p>
 
-# Syrgrid (v1.9.4) 公开可核验信任证据、代码签名运维手册与商业知识产权（IP）边界规范
+# Syrgrid (v1.8.5) 公开可核验信任证据、代码签名运维手册与商业知识产权（IP）边界规范
 
 Syrgrid 是面向桌面与移动端玩家的**闭源商业级硬件调优与游戏调度软件**（并规划构建未来的玩家预设与基准验证社区）。对于需要管理员权限或底层硬件交互的闭源系统工具，“要求用户盲目信任”与“被迫开源核心商业算法”均为不可接受的极端。
 
@@ -21,7 +21,7 @@ Syrgrid 是面向桌面与移动端玩家的**闭源商业级硬件调优与游�
 | 领域维度 | 公开披露与独立可核验内容（Public Verifiable Trust Surface） | 闭源商业知识产权红线（Strictly Closed-Source Commercial IP — 严禁外泄） |
 |---|---|---|
 | **1. 游戏核心调度（五档核心调度 2.0）** | 公开五档调度的行为契约（`G0 / S1 / D2 / X3 / P0`）、全部调用的 Windows 公开用户态 API 清单、反作弊零注入/零内存读写承诺、异构拓扑分配结果（可通过 Windows 任务管理器 / System Informer 实时观察验证）以及 PresentMon A-B-A 实测帧时间 CSV。 | 严禁公开 **CPPC + 实测硅片体质混合评分公式的内部权重系数**、热距惩罚函数系数、**EWMA 线程角色追踪状态机的平滑常数（Alpha）/ 挑战者尖峰迟滞阈值**、主副线程防互换内部状态转移矩阵及 C# 核心算法源码。 |
-| **2. CPU / DDR5 底层硬件调优** | 公开唯一使用的开源签名驱动 **PawnIO** 及其 SHA-256 指纹、Intel 13 个公开架构级白名单 MSR 地址（`0x150`–`0x651`）与锁位禁写规则（禁写 `0x610[63]` / `0x1A2[30]`）、写前快照路径、45 秒开机崩溃熔断机制（`cpu-applying.sentinel`）与电压/温度安全上限。 | 严禁公开 **经校准的 AMD RSMU / MP1 私有命令映射表**、**`AMD_ACPI` APCB 固件对象 ID 编码字典与离散值转换表**（构建脚本强制剔除磁盘 `smu-co-table*.json`）、DDR5 自动阶梯小参合成算法权重及硅片体质打分模型。 |
+| **2. CPU / DDR5 底层硬件调优** | 公开唯一使用的开源签名驱动 **PawnIO** 及其 SHA-256 指纹、代码会请求的 16 个 Intel MSR 地址（`0xCE`–`0x651`，签名模块放行的范围见[安全说明](./SECURITY-AND-TRUST.md)第 4 节）与锁位禁写规则（禁写 `0x610[63]` / `0x1A2[31]`）、写前快照路径、45 秒开机崩溃熔断机制（`cpu-applying.sentinel`）与电压/温度安全上限。 | 严禁公开 **经校准的 AMD RSMU / MP1 私有命令映射表**、**`AMD_ACPI` APCB 固件对象 ID 编码字典与离散值转换表**（构建脚本强制剔除磁盘 `smu-co-table*.json`）、DDR5 自动阶梯小参合成算法权重及硅片体质打分模型。 |
 | **3. 原生显卡超频与温控** | 公开纯用户态双通道架构（仅调用系统已安装且经 NVIDIA 签名的 `nvapi64.dll` 与 `nvml.dll`，零 `RTCore64.sys`）、`>= 85°C` 强制 `100%` 满转硬件保护、退出交还 VBIOS 机制、`100%` 锁上限卡向下限功原理及 45 秒 `StartupGpuGuard` TDR 熔断事件号（Event ID `4101 / 14 / 153`）。 | 严禁公开未文档化的底层接口查询序号表、跨代架构偏移自适应补偿内部实现细节与 V-F 曲线自动寻优内部启发式策略。 |
 | **4. 客户端防篡改、前端载荷与商业授权** | 公开双进程权限隔离架构（`CoreForge.Host` vs `HardwareWorker`）、命名管道 `BUILTIN\Administrators` + `NT AUTHORITY\SYSTEM` DACL 边界、宿主绑定 Worker 二进制 SHA-256 机制、诚实披露 `EmbeddedWebUi.pak` 内存加载与离线逆向物理边界、离线非对称签名校验体制（`ES256` 公钥验签思想）。 | 严禁公开 **`EmbeddedWebUi.pak` 每构建动态密钥掩码与派生源码细节**、商业 IL 混淆器配置规则（`-ObfuscatorCommand` 策略文件）、授权与官方社区预设签发服务的**私钥（Private Keys）、吊销指纹算法及后端许可证签发代码**。 |
 | **5. 构建产物、测试报告与基准证明** | 公开每个发行包的 `SHA256SUMS.txt`、`build-provenance.json`（含 Git Commit、SDK、硬化标记、全文件 SHA-256）、Lite 版零驱动构建断言逻辑、`1,500+` 自动化测试分类统计与 CI 通过率证明、PresentMon 报告 JSON Schema 及原始 CSV SHA-256 校验脚本。 | 严禁在发行包中夹带 `.pdb` 调试符号、`.xml` 注释文档、前端 `.map` SourceMap、本机开发路径映射或测试工程内部业务源码。 |
@@ -67,7 +67,7 @@ Syrgrid 是面向桌面与移动端玩家的**闭源商业级硬件调优与游�
 | **五档核心调度 2.0 全拓扑与调度并发** | 覆盖单/双 CCD X3D、Zen5+Zen5c、Intel 12–14 代 P+E、Core Ultra 三层异构、Arrow Lake 无超线程、Lunar Lake 4P+4LP-E 防饥饿、`BootReservedLps` 防回退净化及实时进程软 `CpuSets` 下发回滚 | `ApexV9AndGentle2TopologyMatrixTests`, `PhaseV157SchedAndBenchmarkTests`, `FlexConcurrencyAndOptimizationEngineTests` |
 | **Lite/Pro 物理隔离与供应链安全加固** | 验证 `LiteRpcAllowlist` 默认拒绝门禁、跨版本更新包硬拦截、命名管道 DACL 权限收窄、`SYRGC1` 社区预设零信任沙箱、`SYRGM1` 签名发布清单、HTTPS 重定向跳数域名白名单与 SHA-256 强校验、自定义镜像 DNS 反 SSRF 拦截、重解析点（Symlink/Junction）防御 | `LiteEditionIsolationAndRpcTests`, `SecurityHardeningTests`, `SettingsAndUpdateTests`, `LicensingAndLiteAllowlistTests` |
 | **原生 NVIDIA 超频护栏与 45 秒熔断** | 验证频偏/功耗/温控硬件边界、GDDR6X/GDDR7 `+1500 MHz` ECC 回退告警、`>= 85°C` 满转覆盖、`100%` 锁上限向下限功、`gpu-applying.sentinel` 与 `nvlddmkm` TDR 自动熔断恢复 | `GpuSafetyGuardTests`, `GpuOverclockAndStartupGuardTests` |
-| **双平台 CPU / DDR5 调优安全与自愈** | 验证 AMD SMU / `AMD_ACPI` 原子事务编码、Intel 13 个白名单 MSR 锁位禁写、`cpu-applying.sentinel` 45 秒开机熔断、DDR4 / 焊死 LPDDR5X 硬阻断、笔记本 PMIC 锁压钳制与跨重启票据恢复 | `PhaseV16DualPlatformCpuOcTests`, `PhaseV14IntelOcWriteAndProtocolTests`, `DualPlatformMemoryOcTests`, `AutoOcRecoveryTests` |
+| **双平台 CPU / DDR5 调优安全与自愈** | 验证 AMD SMU / `AMD_ACPI` 原子事务编码、Intel MSR 锁位禁写、`cpu-applying.sentinel` 45 秒开机熔断、DDR4 / 焊死 LPDDR5X 固件写入阻断、笔记本 PMIC 锁压钳制与跨重启票据恢复 | `PhaseV16DualPlatformCpuOcTests`, `PhaseV14IntelOcWriteAndProtocolTests`, `DualPlatformMemoryOcTests`, `AutoOcRecoveryTests` |
 | **待机内存两段式净空与 PreCache 协同** | 验证 `MemoryPurgeLowPriorityStandbyList` 优先回收、30 分钟 PreCache 防误清保护窗与 `_cleanGate -> _stateGate` 并发无死锁/无竞态协议 | `StandbyMemoryServiceTests`, `GamePreCacheServiceTests` |
 | **PresentMon A-B-A 基准与系统重装隔离** | 验证 `P99 / P99.9` 与最慢 `1%` 双口径计算、A-B-A 基线漂移告警、模拟数据水印、CSV SHA-256 清单，以及重装工作台目标盘/缓存盘物理隔离与 `EasyRC.INI` 无损备份回滚 | `PresentMonBenchmarkTests`, `OsReinstallDomainTests`, `OsReinstallAndDriverContinuityTests`, `InstallerSafetyTests` |
 
@@ -146,15 +146,13 @@ powershell -ExecutionPolicy Bypass -File E:\CoreForgeStudio\build-lite.ps1 `
 Remove-Item Env:\SYRGRID_SIGN_PFX_PASSWORD -ErrorAction SilentlyContinue
 ```
 
-### 3.4 方式 C：Microsoft Artifact Signing（原 Azure Trusted Signing，`Azure.CodeSigning.Dlib` 云端 HSM）集成规范
-微软 **Artifact Signing**（由 Trusted Signing 更名而来）无需实体 USB Token，证书链到微软根证书。底层通过 `signtool.exe` 加载 `Azure.CodeSigning.Dlib.dll` 与 `metadata.json`（含 `Endpoint`、`CodeSigningAccountName`、`CertificateProfileName`）完成签名。
+### 3.4 方式 C：微软 Azure Trusted Signing（`Azure.CodeSigning.Dlib` 云端 HSM）集成规范
+微软 **Azure Trusted Signing**（原 Artifact Signing）无需邮寄实体 USB Token，且由微软根证书链签发，具备极佳的 Windows SmartScreen 初始信誉表现。其底层通过 `signtool.exe` 加载 `Azure.CodeSigning.Dlib.dll` 与 `metadata.json`（含 `Endpoint`、`CodeSigningAccountName`、`CertificateProfileName`）完成签名：
 
-1. **申请资格（以微软官方快速入门为准）**：公共信任证书面向美国、加拿大、欧盟、英国、澳大利亚、新西兰、日本、韩国、新加坡、瑞士、挪威、以色列的**组织**；**个人开发者仅限美国和加拿大**，且 Azure 计费账户类型须为 Individual、法定姓名与地址须与政府签发证件一致，并需在 Microsoft Authenticator 中完成 Verified ID。免费、试用与赞助订阅不可用。**个人身份验证通过后，签名里的发布者（CN / O）就是本人法定姓名。**不签发 EV 证书。
-2. **前置依赖**：安装 Windows 10/11 SDK（x64 `signtool.exe` `10.0.22621.755+`，不支持 20348 版 SDK）、.NET 8 运行时、VC++ 运行库与 NuGet 包 `Microsoft.ArtifactSigning.Client`（提供 `bin\x64\Azure.CodeSigning.Dlib.dll`）；为发版身份分配 **Artifact Signing Certificate Profile Signer** 角色，并在发版会话通过 `az login` 或仅限发版机使用的服务主体完成认证。`metadata.json` 中的 `Endpoint` 必须与账户和证书配置文件所在区域一致（如 West US 2 为 `https://wus2.codesigning.azure.net`），否则会返回 403。
-3. **证书只有 3 天有效期，必须加时间戳**：每次签名都要带 `/tr "http://timestamp.acs.microsoft.com" /td SHA256`，否则 3 天后签名失效。由于叶证书每隔几天就会更换，**应用内更新的签名连续性守卫必须按发布者主体（CN / O）与微软 ID Verified 签发链判断，不能固定证书指纹**。
-4. **无缝接入现有构建流水线**：
-   - 在 `Invoke-OptionalAuthenticodeSign`（或通过阶段钩子扩展）中传入 `/fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 /dlib "<DlibPath>\Azure.CodeSigning.Dlib.dll" /dmdf "<ConfigPath>\artifact-signing-metadata.json"`；
-   - **尚未修改脚本参数时的零侵入直连技巧**：由于 `build-portable.ps1`、`build-installer.ps1` 与 `build-lite.ps1` 均在**签名步骤之前（且在计算 `$workerExeSha256` 之前）**调用 `-ObfuscatorCommand` 钩子并展开 `{TargetPath}`，运维人员可在不改动构建脚本的前提下，直接通过 `-ObfuscatorCommand` 在正确时序点驱动 `dlib` 签署 `HardwareWorker`、`Host`、`Installer` 与 `LiteHost`（若通过该钩子完成签名，保持 `-SignCertThumbprint ""` 并核对产物的 `Get-AuthenticodeSignature` 为 `Valid`；长期建议在三个构建脚本中并列增加 `-ArtifactSigningDlibPath` 与 `-ArtifactSigningMetadataPath` 参数，使 `build-provenance.json` 自动标记 `authenticodeSigned: true`）。
+1. **前置依赖**：安装 Windows 10/11 SDK（含 x64 `signtool.exe` `10.0.22621.755+`）与 `Microsoft.Trusted.Signing.Client`（提供 `Azure.CodeSigning.Dlib.dll`），并在发版会话通过 `az login` 或环境变量配置仅限发版机使用的 Azure 服务主体凭证。
+2. **无缝接入现有构建流水线**：
+   - 在 `Invoke-OptionalAuthenticodeSign`（或通过阶段钩子扩展）中传入 `/fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 /dlib "<DlibPath>\Azure.CodeSigning.Dlib.dll" /dmdf "<ConfigPath>\trusted-signing-metadata.json"`；
+   - **尚未修改脚本参数时的零侵入直连技巧**：由于 `build-portable.ps1`、`build-installer.ps1` 与 `build-lite.ps1` 均在**签名步骤之前（且在计算 `$workerExeSha256` 之前）**调用 `-ObfuscatorCommand` 钩子并展开 `{TargetPath}`，运维人员甚至可在不改动构建脚本一行代码的前提下，直接通过 `-ObfuscatorCommand` 在正确时序点驱动 Azure Trusted Signing `dlib` 签署 `HardwareWorker`、`Host`、`Installer` 与 `LiteHost`（注意：若通过该钩子完成 `dlib` 签名，保持 `-SignCertThumbprint ""` 并核对产物的 `Get-AuthenticodeSignature` 为 `Valid`；长期演进建议在三个构建脚本中并列增加 `-TrustedSigningDlibPath` 与 `-TrustedSigningMetadataPath` 参数以使 `build-provenance.json` 自动标记 `authenticodeSigned: true`）。
 
 ### 3.5 发版前签名完整性、RFC 3161 时间戳与溯源对账门禁
 每次正式签署完成后，发版负责人必须在发布至 GitHub Releases 前执行以下 **4 步强制验收命令**（任一状态不为 `Valid` 或缺失计数器签名时间戳，严禁发版）：
